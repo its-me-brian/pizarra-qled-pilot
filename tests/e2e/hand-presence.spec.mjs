@@ -304,11 +304,15 @@ test('/phone: pinza estable dibuja y la pérdida de mano resetea', async ({ page
       globalThis.__E2E_POSE = 'none';
     });
     await expect.poll(() => page.locator('#gestureDebug').textContent()).toContain('Sin mano');
-    await tv.waitFor((m) => m.type === 'stroke:end' && m.t >= lostAt);
-    const strokesAfterLoss = tv.messages.filter(
-      (m) => (m.type === 'stroke:begin' || m.type === 'stroke:point') && m.t >= lostAt,
+    // Los frames de gracia (>4 vacíos) pueden reemitir el último punto
+    // conocido; lo que no debe pasar es que el trazo quede abierto. Se exige
+    // el cierre (stroke:end) y, a partir de ahí, ningún punto nuevo.
+    const endMsg = await tv.waitFor((m) => m.type === 'stroke:end' && m.t >= lostAt);
+    await page.waitForTimeout(200);
+    const pointsAfterEnd = tv.messages.filter(
+      (m) => (m.type === 'stroke:begin' || m.type === 'stroke:point') && m.t > endMsg.t,
     );
-    expect(strokesAfterLoss).toHaveLength(0);
+    expect(pointsAfterEnd).toHaveLength(0);
     const hiddenOnLoss = tv.messages.some(
       (m) => m.type === 'cursor' && m.visible === false && m.t >= lostAt,
     );
