@@ -1,0 +1,278 @@
+/* ============================================================
+   Pizarra QLED — TV (pantalla limpia, sin controles)
+   ============================================================ */
+
+@import './design/tokens.css';
+
+* { box-sizing: border-box; }
+
+html, body {
+  margin: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: var(--ds-bg);
+}
+
+body {
+  font-family: var(--ds-font);
+  color: var(--ds-text);
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+button { font-family: inherit; }
+
+.icon {
+  display: block;
+  flex: 0 0 auto;
+  width: 20px;
+  height: 20px;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.app.tv-only {
+  height: 100dvh;
+  display: grid;
+  grid-template-rows: 1fr;
+  background: var(--ds-bg);
+}
+
+.board-wrap {
+  position: relative;
+  min-height: 0;
+  padding: 0;
+  overflow: hidden;
+  background: var(--ds-bg);
+}
+
+#board {
+  display: block;
+  width: 100%;
+  height: 100%;
+  background: var(--ds-surface);
+  touch-action: none;
+  cursor: default;
+}
+
+.board-grid {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background-image: radial-gradient(var(--ds-grid-dot) 1px, transparent 1px);
+  background-size: 32px 32px;
+  background-position: 50% 50%;
+  opacity: var(--ds-grid-opacity);
+  z-index: 0;
+}
+
+.theme-dark .board-grid {
+  --ds-grid-dot: rgba(255, 255, 255, 0.10);
+  opacity: 1;
+}
+
+.empty-hint {
+  pointer-events: none;
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+  gap: 12px;
+  color: var(--ds-dim);
+  transition: opacity var(--ds-motion);
+  z-index: 1;
+}
+.empty-hint.hidden { opacity: 0; }
+
+.hint-icon {
+  color: var(--ds-dim);
+  opacity: 0.55;
+}
+.hint-icon .icon { width: 42px; height: 42px; }
+
+.empty-hint strong {
+  color: var(--ds-text);
+  font-size: 22px;
+  font-weight: 650;
+  letter-spacing: -0.5px;
+}
+
+.empty-hint span {
+  font-size: 14px;
+  color: var(--ds-muted);
+}
+
+/* ===== Spatial Neon: HUD de herramientas =====
+   La TV sigue siendo lienzo mate; el único cromo es esta píldora de vidrio. */
+.spatial-tv .empty-hint { display: none; }
+
+.tv-hud {
+  position: absolute;
+  left: 50%;
+  bottom: clamp(16px, 3vh, 32px);
+  z-index: 20;
+  transform: translateX(-50%);
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 10px 14px;
+  max-width: calc(100% - 32px);
+  padding: 9px 12px 9px 14px;
+  border-radius: var(--ds-r-pill);
+  background:
+    linear-gradient(180deg, rgba(56, 189, 248, 0.10), transparent 62%),
+    var(--ds-glass-deep);
+  border: 1px solid var(--ds-glass-line);
+  color: #F2F5FA;
+  backdrop-filter: blur(var(--ds-blur-strong)) saturate(var(--ds-saturate-strong));
+  -webkit-backdrop-filter: blur(var(--ds-blur-strong)) saturate(var(--ds-saturate-strong));
+  box-shadow: var(--ds-shadow-float), var(--ds-inset-glass);
+}
+/* `hidden` debe ganarle al display:flex de los grupos del HUD. */
+.tv-hud [hidden] { display: none !important; }
+.hud-group { display: flex; align-items: center; gap: 10px; }
+.hud-led {
+  width: 8px;
+  height: 8px;
+  flex: 0 0 auto;
+  border-radius: 50%;
+  color: var(--ds-warning);
+  background: currentColor;
+  box-shadow: 0 0 10px currentColor;
+}
+.hud-led.online { color: var(--ds-ok-led); }
+.hud-led.offline { color: var(--ds-ink-coral); }
+.hud-text { display: flex; flex-direction: column; gap: 2px; line-height: 1.2; }
+.hud-text strong { font-size: 12px; font-weight: 700; letter-spacing: 0.02em; }
+.hud-text span {
+  max-width: 220px;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: 10px;
+  color: var(--ds-muted);
+}
+.hud-inks { gap: 7px; }
+.hud-ink {
+  width: 15px;
+  height: 15px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--ink);
+  opacity: 0.45;
+  cursor: pointer;
+  transition: opacity var(--ds-motion), box-shadow var(--ds-motion), transform var(--ds-motion);
+}
+.hud-ink:hover { opacity: 0.85; transform: scale(1.15); }
+.hud-ink:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+.hud-ink.active {
+  opacity: 1;
+  box-shadow: 0 0 0 2px var(--ds-bg-deep), 0 0 0 3px var(--ink), 0 0 12px var(--ink);
+}
+.hud-actions { gap: 4px; }
+.hud-tools { gap: 4px; }
+.hud-btn {
+  width: 36px;
+  height: 36px;
+  display: grid;
+  place-items: center;
+  border-radius: 12px;
+  border: 1px solid var(--ds-glass-line);
+  background: rgba(255, 255, 255, 0.04);
+  color: #A3ACBC;
+  cursor: pointer;
+  transition: background var(--ds-motion), border-color var(--ds-motion), color var(--ds-motion), transform var(--ds-motion);
+}
+.hud-btn .icon { width: 18px; height: 18px; }
+.hud-btn:hover {
+  background: rgba(56, 189, 248, 0.12);
+  border-color: rgba(56, 189, 248, 0.45);
+  color: var(--ds-accent-neon);
+}
+.hud-btn:active { transform: scale(0.94); }
+.hud-btn:focus-visible { outline: 2px solid var(--ds-accent-neon); outline-offset: 2px; }
+.hud-btn.active {
+  background: rgba(56, 189, 248, 0.18);
+  border-color: rgba(56, 189, 248, 0.6);
+  color: var(--ds-accent-neon);
+}
+.hud-btn.compact { width: 30px; height: 30px; border-radius: 10px; }
+.hud-btn.compact .icon { width: 16px; height: 16px; }
+.hud-btn.danger { color: var(--ds-ink-coral); }
+.hud-btn.danger:hover {
+  background: rgba(244, 63, 94, 0.14);
+  border-color: rgba(244, 63, 94, 0.5);
+  color: var(--ds-ink-coral);
+}
+.hud-pdf {
+  gap: 6px;
+  padding: 2px 6px;
+  border-radius: var(--ds-r-pill);
+  border: 1px solid var(--ds-glass-line-strong);
+  background: rgba(56, 189, 248, 0.08);
+}
+.hud-pdf-label {
+  min-width: 54px;
+  text-align: center;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.04em;
+  color: var(--ds-accent-neon);
+}
+.hud-sep { width: 1px; height: 22px; background: var(--ds-glass-line-strong); margin: 0 2px; }
+.hud-zoom {
+  padding-left: 2px;
+  color: var(--ds-accent-neon);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.04em;
+}
+
+#calibrationOverlay {
+  position: fixed;
+  inset: 0;
+  display: none;
+  place-items: center;
+  background: radial-gradient(circle at center, rgba(94, 234, 212, 0.08), rgba(5, 10, 20, 0.82));
+  color: var(--ds-accent-neon);
+  font: 600 24px/1.4 var(--ds-font);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  pointer-events: none;
+  z-index: 30;
+}
+#calibrationOverlay.show { display: grid; }
+
+.toast {
+  position: absolute;
+  left: 50%;
+  bottom: calc(clamp(16px, 3vh, 32px) + 68px);
+  transform: translate(-50%, 8px);
+  z-index: 30;
+  padding: 9px 16px;
+  border-radius: var(--ds-r-pill);
+  background: var(--ds-glass-strong);
+  border: 1px solid var(--ds-glass-line);
+  backdrop-filter: blur(var(--ds-blur)) saturate(var(--ds-saturate));
+  -webkit-backdrop-filter: blur(var(--ds-blur)) saturate(var(--ds-saturate));
+  box-shadow: var(--ds-shadow-2);
+  color: var(--ds-text);
+  font-size: 12px;
+  font-weight: 650;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--ds-motion), transform var(--ds-motion);
+}
+.toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition-duration: 0.01ms !important; }
+}

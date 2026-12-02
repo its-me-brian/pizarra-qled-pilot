@@ -1,0 +1,152 @@
+/* ============================================================
+   Pizarra QLED — TV (pantalla limpia, sin controles)
+   ============================================================ */
+
+@import './design/tokens.css';
+
+* { box-sizing: border-box; }
+
+html, body {
+  margin: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: var(--ds-bg);
+}
+
+body {
+  font-family: var(--ds-font);
+  color: var(--ds-text);
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+button { font-family: inherit; }
+
+.icon {
+  display: block;
+  flex: 0 0 auto;
+  width: 20px;
+  height: 20px;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.app.tv-only {
+  height: 100dvh;
+  display: grid;
+  grid-template-rows: 1fr;
+  background: var(--ds-bg);
+}
+
+.board-wrap {
+  position: relative;
+  min-height: 0;
+  padding: 0;
+  overflow: hidden;
+  background: var(--ds-bg);
+}
+
+#board {
+  display: block;
+  width: 100%;
+  height: 100%;
+  background: var(--ds-surface);
+  touch-action: none;
+  cursor: default;
+}
+
+.board-grid {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background-image: radial-gradient(var(--ds-grid-dot) 1px, transparent 1px);
+  background-size: 32px 32px;
+  background-position: 50% 50%;
+  opacity: var(--ds-grid-opacity);
+  z-index: 0;
+}
+
+.theme-dark .board-grid {
+  --ds-grid-dot: rgba(255, 255, 255, 0.10);
+  opacity: 1;
+}
+
+.empty-hint {
+  pointer-events: none;
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+  gap: 12px;
+  color: var(--ds-dim);
+  transition: opacity var(--ds-motion);
+  z-index: 1;
+}
+.empty-hint.hidden { opacity: 0; }
+
+.hint-icon {
+  color: var(--ds-dim);
+  opacity: 0.55;
+}
+.hint-icon .icon { width: 42px; height: 42px; }
+
+.empty-hint strong {
+  color: var(--ds-text);
+  font-size: 22px;
+  font-weight: 650;
+  letter-spacing: -0.5px;
+}
+
+.empty-hint span {
+  font-size: 14px;
+  color: var(--ds-muted);
+}
+
+.status {
+  position: absolute;
+  top: 16px;
+  right: 20px;
+  padding: 7px 14px;
+  background: var(--ds-glass);
+  backdrop-filter: blur(var(--ds-blur)) saturate(var(--ds-saturate));
+  -webkit-backdrop-filter: blur(var(--ds-blur)) saturate(var(--ds-saturate));
+  border: 1px solid var(--ds-glass-line);
+  border-radius: var(--ds-r-pill);
+  color: var(--ds-muted);
+  font-size: 11px;
+  font-weight: 600;
+  pointer-events: none;
+  box-shadow: var(--ds-shadow-1);
+}
+
+.toast {
+  position: absolute;
+  left: 50%;
+  bottom: 32px;
+  transform: translate(-50%, 8px);
+  z-index: 30;
+  padding: 9px 16px;
+  border-radius: var(--ds-r-pill);
+  background: var(--ds-glass-strong);
+  border: 1px solid var(--ds-glass-line);
+  backdrop-filter: blur(var(--ds-blur)) saturate(var(--ds-saturate));
+  -webkit-backdrop-filter: blur(var(--ds-blur)) saturate(var(--ds-saturate));
+  box-shadow: var(--ds-shadow-2);
+  color: var(--ds-text);
+  font-size: 12px;
+  font-weight: 650;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--ds-motion), transform var(--ds-motion);
+}
+.toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition-duration: 0.01ms !important; }
+}

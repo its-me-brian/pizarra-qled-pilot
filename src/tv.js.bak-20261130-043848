@@ -1,0 +1,93 @@
+import { Board, normalizePoint, DEFAULT_CAMERA, MIN_ZOOM, MAX_ZOOM } from './engine.js';
+import { Net } from './net.js';
+import { redrawWhenFontsReady } from './fonts.js';
+
+const canvas = document.querySelector('#board');
+const hint = document.querySelector('#emptyHint');
+const statusEl = document.querySelector('#status');
+const badgeEl = document.querySelector('.net-badge span');
+const toastEl = document.querySelector('#toast');
+
+const board = new Board(canvas);
+let toastTimer = null;
+
+function showToast(message, ms = 2200) {
+  if (!toastEl) return;
+  toastEl.textContent = message;
+  toastEl.classList.add('show');
+  if (toastTimer) clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => toastEl.classList.remove('show'), ms);
+}
+
+function setStatus(message) {
+  if (statusEl) statusEl.textContent = message;
+}
+
+function applyTheme(theme) {
+  const next = theme === 'dark' ? 'dark' : 'light';
+  const isDark = next === 'dark';
+  document.body.classList.toggle('theme-dark', isDark);
+  board.setTheme(next);
+}
+
+const net = new Net({
+  role: 'tv',
+  onStatus: state => {
+    const el = document.querySelector('.net-badge');
+    if (el) {
+      el.classList.toggle('online', state === 'online');
+      el.classList.toggle('offline', state === 'offline');
+    }
+    if (badgeEl) {
+      badgeEl.textContent = state === 'online' ? 'Conectado' : state === 'connecting' ? 'Conectando…' : 'Sin conexión';
+    }
+    if (state === 'online') setStatus('Sincronizado');
+  },
+});
+
+net.on('init', message => {
+  if (message.theme) applyTheme(message.theme);
+  board.setStrokes(message.strokes);
+  if (message.camera) board.setCamera(message.camera);
+  hint?.classList.toggle('hidden', (message.strokes?.length ?? 0) > 0);
+  if (!message.strokes?.length) showToast('Pizarra lista', 1500);
+});
+
+net.on('theme', message => applyTheme(message.theme));
+net.on('sync', message => {
+  board.setStrokes(message.strokes);
+  hint?.classList.toggle('hidden', board.strokes.length > 0 || board.active.size > 0);
+});
+
+net.on('camera', message => {
+  if (message.from === net.you) return;
+  if (message.camera) board.setCamera(message.camera);
+});
+
+net.on('stroke:begin', message => {
+  if (message.from === net.you) return;
+  board.beginStroke(message.stroke);
+  hint?.classList.toggle('hidden', true);
+});
+net.on('stroke:point', message => {
+  if (message.from === net.you) return;
+  board.addPoint(message.id, message.point);
+});
+net.on('stroke:end', message => {
+  if (message.from === net.you) return;
+  board.endStroke(message.id);
+  hint?.classList.toggle('hidden', board.strokes.length > 0 || board.active.size > 0);
+});
+net.on('stroke:cancel', message => board.cancelStroke(message.id));
+net.on('stroke:cancel:all', () => { board.cancelAll(); hint?.classList.toggle('hidden', board.strokes.length === 0); });
+net.on('cursor', message => board.setCursor(message));
+
+net.connect();
+
+function resize() {
+  board.resize();
+}
+window.addEventListener('resize', resize);
+if ('ResizeObserver' in window) new ResizeObserver(resize).observe(canvas);
+requestAnimationFrame(resize);
+redrawWhenFontsReady(() => board.redraw());

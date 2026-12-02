@@ -1,0 +1,30 @@
+{
+  "name": "pizarra-qled",
+  "private": true,
+  "version": "0.3.0",
+  "type": "module",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node server.js",
+    "cert": "node scripts/make-cert.mjs",
+    "dev:vite": "vite --config vite.config.js",
+    "build": "vite build",
+    "preview": "vite preview --host 0.0.0.0",
+    "postinstall": "node scripts/prepare-mediapipe.mjs && node scripts/prepare-tesseract.mjs && node scripts/prepare-pdfjs.mjs",
+    "prepare:vision": "node scripts/prepare-mediapipe.mjs",
+    "prepare:ocr": "node scripts/prepare-tesseract.mjs",
+    "prepare:pdf": "node scripts/prepare-pdfjs.mjs",
+    "smoke": "node scripts/smoke-test.mjs",
+    "test:engine": "node scripts/engine-test.mjs",
+    "test": "node --test scripts/*.test.mjs"
+  },
+  "dependencies": {
+    "@mediapipe/tasks-vision": "^1.2.3",
+    "pdfjs-dist": "^4.10.38",
+    "tesseract.js": "^7.0.0",
+    "ws": "^8.23.1"
+  },
+  "devDependencies": {
+    "vite": "^6.4.1"
+  }
+}

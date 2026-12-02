@@ -1,0 +1,6 @@
+import fs from 'fs';
+const p = new URL('./phone.html', import.meta.url);
+const c = fs.readFileSync(p, 'utf8');
+const ids = ['touchBoard','camera','cameraOverlay','camMessage','calibrationHint','captureCorner','gyroReadout','gyroDraw','secureWarning','ocrStatus','ocrText','ocrAll','textFont','textSize','textWidth','textHeight','gestureDebug','tunePinch','tuneHysteresis','tuneFrames','tuneStabilize','tuneGain','tuneDeadZone','tuneSpeed','tuneBeta','zoomReadout','syncView','assetFile','assetStatus','pdfPageRow','pdfPageLabel','assetSize','textAlign','selectionHint','themeToggle','netBadge','status','cameraStart','cameraStop','resetCalibration','penTool','eraserTool','selectTool','undoBtn','redoBtn','clearBtn','colors','brushSize','viewOut','viewIn','viewReset','viewFit','exportPng','itemBigger','itemSmaller','itemDelete','pdfPrev','pdfNext','pdfInsert','pdfInsertAll','ocrRecognize','ocrInsert','touchStage','cameraBoardSlot','gyroBoardSlot'];
+const miss = ids.filter(id => !c.includes('id="' + id + '"'));
+console.log(miss.length ? ('MISSING:' + miss.join(',')) : 'ALL_PRESENT');

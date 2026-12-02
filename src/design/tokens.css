@@ -1,0 +1,182 @@
+/* ============================================================
+   Pizarra QLED — Design tokens
+   Equivalente a Variables + Styles de Figma: una sola fuente de
+   color, blur, radio, espaciado y movimiento para TV y móvil.
+   ============================================================ */
+
+:root {
+  color-scheme: light;
+
+  /* Superficie mate — TV claro */
+  --ds-bg: #FAF8F5;
+  --ds-surface: #FAF8F5;
+  --ds-raised: #FFFFFF;
+  --ds-text: #1B2433;
+  --ds-muted: #687386;
+  --ds-dim: #9AA4B2;
+  --ds-line: rgba(27, 36, 51, 0.08);
+  --ds-line-strong: rgba(27, 36, 51, 0.16);
+
+  /* Acento y estados */
+  --ds-accent: #5B7CD9;
+  --ds-accent-hover: #4566C4;
+  --ds-accent-soft: #7AA7F0;
+  --ds-success: #4ADE80;
+  --ds-warning: #D9A441;
+  --ds-danger: #D96070;
+
+  /* Paleta pastel */
+  --ds-pastel-ink: #172033;
+  --ds-pastel-coral: #F08A7C;
+  --ds-pastel-sky: #7AA7F0;
+  --ds-pastel-mint: #72BD9A;
+  --ds-pastel-amber: #E7BD68;
+
+  /* Glassmorphism */
+  --ds-glass: rgba(255, 255, 255, 0.58);
+  --ds-glass-strong: rgba(255, 255, 255, 0.82);
+  --ds-blur: 20px;
+  --ds-saturate: 160%;
+  --ds-dock-bg: rgba(255, 255, 255, 0.58);
+  --ds-dock-line: rgba(255, 255, 255, 0.76);
+  --ds-phone-dock-bg: rgba(255, 255, 255, 0.08);
+  --ds-phone-dock-line: rgba(255, 255, 255, 0.15);
+
+  /* Elevación difusa */
+  --ds-shadow-1: 0 1px 2px rgba(27, 36, 51, 0.05), 0 6px 16px rgba(27, 36, 51, 0.05);
+  --ds-shadow-2: 0 10px 30px rgba(27, 36, 51, 0.1);
+  --ds-shadow-3: 0 18px 48px rgba(27, 36, 51, 0.16);
+  --ds-inset: inset 0 1px 0 rgba(255, 255, 255, 0.7);
+
+  /* Geometría */
+  --ds-r-xs: 8px;
+  --ds-r-sm: 12px;
+  --ds-r-md: 12px;
+  --ds-r-card: 12px;
+  --ds-r-lg: 24px;
+  --ds-r-float: 24px;
+  --ds-r-pill: 999px;
+  --ds-space-1: 4px;
+  --ds-space-2: 8px;
+  --ds-space-3: 12px;
+  --ds-space-4: 16px;
+  --ds-space-5: 24px;
+
+  /* Cuadrícula DOM */
+  --ds-grid-dot: #E2E4E9;
+  --ds-grid-opacity: 0.18;
+
+  /* Tipo y movimiento */
+  --ds-font: Inter, "Segoe UI", "Segoe UI Variable", Arial, sans-serif;
+  --ds-motion: 180ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  --ds-focus: 0 0 0 3px rgba(122, 167, 240, 0.45);
+  --ds-halo: 0 0 0 2px rgba(255, 255, 255, 0.92), 0 0 0 4px var(--ds-accent-soft);
+
+  /* Spatial Neon v2 — capa futurista sobre la base existente. */
+  --ds-neon-cyan: #5EEAD4;
+  --ds-neon-violet: #A78BFA;
+  --ds-neon-rose: #FB7185;
+  --ds-neon-glow: 0 0 24px rgba(94, 234, 212, 0.35);
+  --ds-neon-grid: rgba(94, 234, 212, 0.14);
+  --ds-glass-v2: rgba(12, 18, 32, 0.58);
+  --ds-glass-v2-line: rgba(94, 234, 212, 0.22);
+  --ds-blur-v2: 28px;
+  --ds-r-v2: 20px;
+
+  /* Spatial Glassmorphism v2 — paleta "Spatial Neon". */
+  --ds-bg-deep: #09090B;
+  --ds-bg-elev: #0D0D0F;
+  --ds-glass-deep: rgba(24, 24, 28, 0.65);
+  --ds-glass-line: rgba(255, 255, 255, 0.12);
+  --ds-glass-line-strong: rgba(255, 255, 255, 0.20);
+  --ds-blur-strong: 24px;
+  --ds-saturate-strong: 180%;
+  --ds-inset-glass: inset 0 1px 0 0 rgba(255, 255, 255, 0.20);
+  --ds-shadow-float: 0 20px 40px -10px rgba(0, 0, 0, 0.70);
+  --ds-r-card-lg: 24px;
+  --ds-r-inner: 14px;
+  --ds-accent-neon: #38BDF8;
+  --ds-ink-cyan: #06B6D4;
+  --ds-ink-mint: #10B981;
+  --ds-ink-coral: #F43F5E;
+  --ds-ink-amber: #F59E0B;
+  --ds-ink-violet: #8B5CF6;
+  --ds-ok-led: #10B981;
+}
+
+/* OLED oscuro — TV */
+.theme-dark {
+  color-scheme: dark;
+
+  --ds-bg: #09090B;
+  --ds-bg-elev: #0D0D0F;
+  --ds-surface: #0D0D0F;
+  --ds-raised: #1C1D21;
+  --ds-text: #F2F5FA;
+  --ds-muted: #A3ACBC;
+  --ds-dim: #767F8F;
+  --ds-line: rgba(242, 245, 250, 0.09);
+  --ds-line-strong: rgba(242, 245, 250, 0.18);
+
+  --ds-accent: #7AA7F0;
+  --ds-accent-hover: #A2C0F6;
+  --ds-accent-soft: #8FB4F2;
+  --ds-success: #4ADE80;
+  --ds-warning: #E7BD68;
+  --ds-danger: #FF7D8F;
+
+  --ds-pastel-ink: #F2F5FA;
+
+  --ds-glass: rgba(255, 255, 255, 0.08);
+  --ds-glass-strong: rgba(255, 255, 255, 0.12);
+  --ds-glass-line: rgba(255, 255, 255, 0.12);
+  --ds-dock-bg: rgba(255, 255, 255, 0.08);
+  --ds-dock-line: rgba(255, 255, 255, 0.15);
+  --ds-phone-dock-bg: rgba(255, 255, 255, 0.08);
+  --ds-phone-dock-line: rgba(255, 255, 255, 0.15);
+
+  --ds-inset: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  --ds-shadow-1: 0 1px 2px rgba(0, 0, 0, 0.5), 0 8px 20px rgba(0, 0, 0, 0.35);
+  --ds-shadow-2: 0 12px 32px rgba(0, 0, 0, 0.5);
+  --ds-shadow-3: 0 20px 54px rgba(0, 0, 0, 0.65);
+  --ds-focus: 0 0 0 3px rgba(143, 180, 242, 0.45);
+  --ds-halo: 0 0 0 2px rgba(13, 13, 15, 0.94), 0 0 0 4px var(--ds-accent-soft);
+  --ds-grid-opacity: 0.1;
+
+  --ds-glass-v2: rgba(10, 16, 30, 0.62);
+  --ds-glass-v2-line: rgba(94, 234, 212, 0.26);
+  --ds-neon-grid: rgba(94, 234, 212, 0.12);
+}
+
+/* Primitivas: componentes con variantes, como en Figma. */
+.ds-frame {
+  background: var(--ds-surface);
+  border: 1px solid var(--ds-line);
+  box-shadow: var(--ds-shadow-1), var(--ds-inset);
+}
+
+.ds-glass {
+  background: var(--ds-glass);
+  border: 1px solid var(--ds-glass-line);
+  backdrop-filter: blur(var(--ds-blur)) saturate(var(--ds-saturate));
+  -webkit-backdrop-filter: blur(var(--ds-blur)) saturate(var(--ds-saturate));
+  box-shadow: var(--ds-shadow-2), var(--ds-inset);
+}
+
+.ds-matte {
+  background: var(--ds-surface);
+  box-shadow: var(--ds-inset);
+}
+
+button:focus-visible,
+input:focus-visible,
+select:focus-visible,
+[tabindex]:focus-visible {
+  outline: 2px solid var(--ds-accent-soft);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root { --ds-motion: 0ms; }
+  *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; }
+}

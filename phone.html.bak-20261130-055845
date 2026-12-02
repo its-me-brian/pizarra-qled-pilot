@@ -1,0 +1,249 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#09090B" />
+    <meta name="description" content="Control del Galaxy A52 para la pizarra QLED" />
+    <title>Pizarra QLED — Control</title>
+    <link rel="stylesheet" href="/src/phone.css" />
+  </head>
+  <body class="theme-dark">
+    <main class="app">
+      <header class="topbar">
+        <div class="brand">
+          <span class="brand-mark" aria-hidden="true">
+            <svg class="icon" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
+          </span>
+          <span>Pizarra <b>QLED</b></span>
+        </div>
+        <div class="topbar-actions">
+          <button class="icon-btn" id="themeToggle" aria-label="Cambiar tema de la pizarra" title="Cambiar tema">
+            <svg class="icon" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5" fill="none" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2.5M12 19.5V22M4.93 4.93l1.77 1.77M17.3 17.3l1.77 1.77M2 12h2.5M19.5 12H22M4.93 19.07l1.77-1.77M17.3 6.7l1.77-1.77"/></svg>
+          </button>
+          <div class="net-badge" id="netBadge"><i></i><span>Conectando…</span></div>
+        </div>
+      </header>
+
+      <div class="secure-warning" id="secureWarning" hidden></div>
+
+      <nav class="modes" aria-label="Modo de control">
+        <button class="mode active" data-mode="touch" aria-label="Modo táctil">
+          <svg class="icon" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5" fill="none" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 13V5.5a1.5 1.5 0 0 1 3 0V12"/><path d="M11 11.5V4.5a1.5 1.5 0 0 1 3 0V12"/><path d="M14 10.5V6.2a1.5 1.5 0 0 1 3 0V14"/><path d="M17 11.5a1.5 1.5 0 0 1 3 0V14a7 7 0 0 1-7 7h-1.2a6.5 6.5 0 0 1-4.7-2L4.7 16.4a1.6 1.6 0 0 1 2.3-2.2L8 15.2"/></svg>
+          <span>Táctil</span>
+        </button>
+        <button class="mode" data-mode="camera" aria-label="Modo cámara">
+          <svg class="icon" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5" fill="none" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h3l2-2h6l2 2h3v12H4z"/><circle cx="12" cy="13" r="3.2"/></svg>
+          <span>Cámara</span>
+        </button>
+        <button class="mode" data-mode="gyro" aria-label="Modo aéreo">
+          <svg class="icon" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5" fill="none" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6.5" y="2.5" width="11" height="19" rx="2.5"/><path d="M10 18.5h4"/></svg>
+          <span>Aéreo</span>
+        </button>
+      </nav>
+
+      <section class="workspace" id="workspace" aria-label="Contenido del control">
+        <section class="panels">
+        <div class="panel active" id="touchPanel">
+          <div class="stage touch-stage" id="touchStage">
+            <canvas id="touchBoard" aria-label="Miniatura de la pizarra compartida"></canvas>
+          </div>
+          <p class="hint">Dibuja con el dedo sobre la miniatura. Pellizca para acercar o alejar el lienzo infinito.</p>
+        </div>
+
+        <div class="panel" id="cameraPanel">
+          <div class="stage camera-stage">
+            <video id="camera" playsinline muted autoplay></video>
+            <canvas id="cameraOverlay"></canvas>
+            <div class="calibration-hud" id="calibrationHud" aria-hidden="true">
+              <div class="hud-line"><span>Calibración</span><span id="hudCorners">0/4</span></div>
+              <div class="hud-line"><span>Token</span><span class="hud-token" id="hudToken">—</span></div>
+            </div>
+            <div class="cam-message" id="camMessage"><span class="cam-dot" aria-hidden="true"></span><span class="cam-text">Pulsa «Activar cámara» para empezar.</span></div>
+          </div>
+          <div class="button-row">
+            <button class="primary" id="cameraStart">Activar cámara</button>
+            <button id="cameraStop">Detener</button>
+          </div>
+          <div class="calibration glass-card">
+            <div class="card-title">Calibración</div>
+            <div class="calibration-hint card-hint" id="calibrationHint">Coloca la punta del índice en la esquina superior izquierda del área de dibujo y captura.</div>
+            <div class="button-row">
+              <button id="captureCorner">Capturar esquina 1</button>
+              <button id="resetCalibration">Reiniciar</button>
+            </div>
+          </div>
+          <div class="gesture-legend">
+            <span><b>Índice</b> mueve</span>
+            <span><b>Pinza</b> dibuja</span>
+            <span><b>Mano abierta</b> suelta</span>
+            <span><b>2 dedos</b> lápiz</span>
+            <span><b>3 dedos</b> borrador</span>
+            <span><b>Puño</b> pausa</span>
+          </div>
+          <details class="glass-card details-card">
+            <summary>Ajuste fino de gestos</summary>
+            <div class="details-body">
+              <div class="gesture-debug" id="gestureDebug">Pinza: — · Dedos extendidos: —</div>
+              <label class="slider">Cierre de pinza <input id="tunePinch" type="range" min="25" max="75" value="45" /></label>
+              <label class="slider">Histéresis para soltar <input id="tuneHysteresis" type="range" min="110" max="190" value="135" /></label>
+              <label class="slider">Fotogramas de seguridad <input id="tuneFrames" type="range" min="2" max="8" value="3" /></label>
+              <label class="slider">Estabilización (ms) <input id="tuneStabilize" type="range" min="0" max="800" step="50" value="300" /></label>
+              <label class="slider">Recorrido del cursor <input id="tuneGain" type="range" min="50" max="150" value="80" /></label>
+              <label class="slider">Zona muerta <input id="tuneDeadZone" type="range" min="0" max="30" value="6" /></label>
+              <label class="slider">Velocidad máx. <input id="tuneSpeed" type="range" min="50" max="500" value="160" /></label>
+              <label class="slider">Suavizado β (One Euro) <input id="tuneBeta" type="range" min="0" max="30" value="4" /></label>
+              <div class="button-row"><button id="tuneReset">Restablecer ajustes</button></div>
+            </div>
+          </details>
+          <div id="cameraBoardSlot" class="board-slot"></div>
+        </div>
+
+        <div class="panel" id="gyroPanel">
+          <div class="gyro-card glass-card">
+            <div class="card-title">Puntero aéreo</div>
+            <div class="gyro-readout" id="gyroReadout">Sensores sin activar</div>
+            <div class="button-row">
+              <button class="primary" id="gyroEnable">Activar sensores</button>
+              <button id="gyroCenter">Centrar cursor</button>
+            </div>
+            <label class="slider">Sensibilidad <input id="gyroSensitivity" type="range" min="1" max="10" value="4" /></label>
+            <button class="draw-hold" id="gyroDraw">Mantén pulsado para dibujar</button>
+            <p class="card-hint">Inclina el teléfono para mover el cursor. La zona neutra evita movimientos accidentales.</p>
+          </div>
+          <div id="gyroBoardSlot" class="board-slot"></div>
+        </div>
+      </section>
+
+      <section class="glass-card view-card" aria-label="Vista infinita">
+        <div class="card-title">Vista</div>
+        <div class="button-row view-row">
+          <button class="icon-btn" id="viewOut" aria-label="Alejar" title="Alejar">
+            <svg class="icon" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5" fill="none" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M8 11h6"/><path d="m20 20-3.5-3.5"/></svg>
+          </button>
+          <button class="icon-btn" id="viewIn" aria-label="Acercar" title="Acercar">
+            <svg class="icon" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5" fill="none" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M11 8v6M8 11h6"/><path d="m20 20-3.5-3.5"/></svg>
+          </button>
+          <button class="icon-btn" id="viewReset" aria-label="Vista 1:1" title="Vista 1:1">
+            <svg class="icon" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5" fill="none" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>
+          </button>
+          <button class="icon-btn" id="viewFit" aria-label="Ver todo" title="Ver todo">
+            <svg class="icon" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5" fill="none" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3H5a2 2 0 0 0-2 2v3M16 3h3a2 2 0 0 1 2 2v3M21 16v3a2 2 0 0 1-2 2h-3M3 16v3a2 2 0 0 0 2 2h3"/></svg>
+          </button>
+          <button class="icon-btn" id="exportPng" aria-label="Exportar PNG" title="Exportar PNG">
+            <svg class="icon" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5" fill="none" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M4 20h16"/></svg>
+          </button>
+          <div class="view-meta">
+            <span id="zoomReadout">Zoom 100%</span>
+            <label class="ocr-check sync-check"><input type="checkbox" id="syncView" checked /> Sincronizar con TV</label>
+          </div>
+        </div>
+      </section>
+
+      <section class="glass-card selection-card" aria-label="Selección">
+        <div class="card-title">Selección</div>
+        <div class="button-row" id="selectionRow">
+          <button id="itemBigger" aria-label="Ampliar selección">
+            <svg class="icon" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5" fill="none" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg><span>Ampliar</span>
+          </button>
+          <button id="itemSmaller" aria-label="Reducir selección">
+            <svg class="icon" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5" fill="none" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 14h6v6M20 10h-6V4M14 10l7-7M3 21l7-7"/></svg><span>Reducir</span>
+          </button>
+          <button id="itemDelete" class="danger" aria-label="Eliminar selección">
+            <svg class="icon" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5" fill="none" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg><span>Eliminar</span>
+          </button>
+        </div>
+        <p class="card-hint" id="selectionHint">Selecciona con ↖ un trazo, imagen o texto para ampliarlo o borrarlo.</p>
+      </section>
+
+      <details class="glass-card details-card">
+        <summary>Imágenes y PDF</summary>
+        <div class="details-body">
+          <div class="card-hint" id="assetStatus">Sube una imagen o un PDF. El PDF se convierte a imagen y se coloca en el centro de la vista.</div>
+          <div class="button-row">
+            <input id="assetFile" type="file" accept="image/png,image/jpeg,image/webp,image/gif,application/pdf" />
+          </div>
+          <label class="slider">Tamaño al insertar <input id="assetSize" type="range" min="20" max="200" value="70" /></label>
+          <div class="button-row" id="pdfPageRow" hidden>
+            <button id="pdfPrev" aria-label="Página anterior"><svg class="icon" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5" fill="none" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></button>
+            <span id="pdfPageLabel">Página 1 / 1</span>
+            <button id="pdfNext" aria-label="Página siguiente"><svg class="icon" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5" fill="none" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button>
+            <button class="primary" id="pdfInsert">Insertar página</button>
+            <button id="pdfInsertAll">Insertar todas</button>
+          </div>
+        </div>
+      </details>
+
+      <details class="glass-card details-card">
+        <summary>Escritura a texto</summary>
+        <div class="details-body">
+          <div class="card-hint" id="ocrStatus">Reconoce los trazos manuscritos con OCR local y los convierte en texto editable.</div>
+          <div class="button-row">
+            <button id="ocrRecognize">Reconocer escritura</button>
+            <label class="ocr-check"><input type="checkbox" id="ocrAll" /> Todo el tablero</label>
+          </div>
+          <input class="ocr-input" id="ocrText" type="text" placeholder="Aquí aparece el texto reconocido; puedes corregirlo" autocomplete="off" />
+          <div class="button-row">
+            <select id="textFont" aria-label="Fuente del texto"></select>
+            <select id="textAlign" aria-label="Alineación del texto">
+              <option value="left">Izquierda</option>
+              <option value="center" selected>Centro</option>
+              <option value="right">Derecha</option>
+            </select>
+          </div>
+          <div class="button-row">
+            <label class="slider">Tamaño <input id="textSize" type="range" min="24" max="140" value="56" /></label>
+          </div>
+          <div class="button-row">
+            <label class="slider">Ancho máximo <input id="textWidth" type="range" min="10" max="200" value="50" /></label>
+            <label class="slider">Alto máximo <input id="textHeight" type="range" min="5" max="80" value="18" /></label>
+          </div>
+          <div class="button-row">
+            <button class="primary" id="ocrInsert">Insertar en la pizarra</button>
+          </div>
+        </div>
+      </details>
+      </section>
+
+      <section class="dock" aria-label="Herramientas">
+        <div class="dock-row dock-tools">
+          <button class="tool active" id="penTool" aria-label="Lápiz" title="Lápiz">
+            <svg class="icon" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5" fill="none" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
+          </button>
+          <button class="tool" id="eraserTool" aria-label="Borrador" title="Borrador">
+            <svg class="icon" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5" fill="none" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 20H7L3.7 16.7a1 1 0 0 1 0-1.4l9.6-9.6a2 2 0 0 1 2.8 0l4.2 4.2a2 2 0 0 1 0 2.8L13 20"/></svg>
+          </button>
+          <button class="tool" id="selectTool" aria-label="Seleccionar" title="Seleccionar">
+            <svg class="icon" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5" fill="none" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4l7 17 2-7 7-2Z"/><path d="M13 13l6 6"/></svg>
+          </button>
+          <div class="dock-sep" aria-hidden="true"></div>
+          <button class="tool" id="undoBtn" aria-label="Deshacer" title="Deshacer">
+            <svg class="icon" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5" fill="none" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/></svg>
+          </button>
+          <button class="tool" id="redoBtn" aria-label="Rehacer" title="Rehacer">
+            <svg class="icon" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5" fill="none" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 14 5-5-5-5"/><path d="M20 9H10a6 6 0 0 0 0 12h3"/></svg>
+          </button>
+          <button class="tool danger" id="clearBtn" aria-label="Limpiar pizarra" title="Limpiar">
+            <svg class="icon" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5" fill="none" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
+          </button>
+        </div>
+        <div class="dock-row dock-colors">
+          <div class="colors" id="colors" aria-label="Colores">
+            <button class="swatch selected" data-color="#0E7490" style="--swatch:#06B6D4" aria-label="Cian"></button>
+            <button class="swatch" data-color="#047857" style="--swatch:#10B981" aria-label="Menta"></button>
+            <button class="swatch" data-color="#E11D48" style="--swatch:#F43F5E" aria-label="Coral"></button>
+            <button class="swatch" data-color="#B45309" style="--swatch:#F59E0B" aria-label="Ámbar"></button>
+            <button class="swatch" data-color="#7C3AED" style="--swatch:#8B5CF6" aria-label="Violeta"></button>
+          </div>
+          <label class="slider size-slider" aria-label="Grosor del trazo">
+            <svg class="icon mini" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="4"/></svg>
+            <input id="brushSize" type="range" min="2" max="28" value="6" />
+          </label>
+        </div>
+      </section>
+
+      <footer class="status" id="status">Conectando con el PC…</footer>
+    </main>
+    <script type="module" src="/src/phone.js"></script>
+  </body>
+</html>

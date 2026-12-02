@@ -1,0 +1,143 @@
+import { Board, normalizePoint, DEFAULT_CAMERA, MIN_ZOOM, MAX_ZOOM } from './engine.js';
+import { Net } from './net.js';
+import { redrawWhenFontsReady } from './fonts.js';
+
+const canvas = document.querySelector('#board');
+const hint = document.querySelector('#emptyHint');
+const statusEl = document.querySelector('#status');
+const badgeEl = document.querySelector('.net-badge span');
+const toastEl = document.querySelector('#toast');
+
+const board = new Board(canvas);
+
+// Spatial v2: la TV muestra solo el lienzo; el cromo heredado queda oculto.
+const spatialStyle = document.createElement('style');
+spatialStyle.textContent = `
+  body.spatial-tv #status,
+  body.spatial-tv #toast,
+  body.spatial-tv #emptyHint,
+  body.spatial-tv .net-badge { display: none !important; }
+  #calibrationOverlay {
+    position: fixed;
+    inset: 0;
+    display: none;
+    place-items: center;
+    background: radial-gradient(circle at center, rgba(94, 234, 212, 0.08), rgba(5, 10, 20, 0.82));
+    color: var(--ds-accent-neon);
+    font: 600 24px/1.4 Inter, "Segoe UI", sans-serif;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    pointer-events: none;
+    z-index: 10;
+  }
+  #calibrationOverlay.show { display: grid; }
+`;
+document.head.appendChild(spatialStyle);
+document.body.classList.add('spatial-tv');
+const calibrationOverlay = document.createElement('div');
+calibrationOverlay.id = 'calibrationOverlay';
+calibrationOverlay.setAttribute('aria-hidden', 'true');
+document.body.appendChild(calibrationOverlay);
+
+let calibrationTimer = null;
+let activeCalibrationToken = null;
+let toastTimer = null;
+
+function showToast(message, ms = 2200) {
+  if (!toastEl) return;
+  toastEl.textContent = message;
+  toastEl.classList.add('show');
+  if (toastTimer) clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => toastEl.classList.remove('show'), ms);
+}
+
+function setStatus(message) {
+  if (statusEl) statusEl.textContent = message;
+}
+
+function applyTheme(theme) {
+  const next = theme === 'dark' ? 'dark' : 'light';
+  const isDark = next === 'dark';
+  document.body.classList.toggle('theme-dark', isDark);
+  board.setTheme(next);
+}
+
+const net = new Net({
+  role: 'tv',
+  onStatus: state => {
+    const el = document.querySelector('.net-badge');
+    if (el) {
+      el.classList.toggle('online', state === 'online');
+      el.classList.toggle('offline', state === 'offline');
+    }
+    if (badgeEl) {
+      badgeEl.textContent = state === 'online' ? 'Conectado' : state === 'connecting' ? 'Conectando…' : 'Sin conexión';
+    }
+    if (state === 'online') setStatus('Sincronizado');
+  },
+});
+
+net.on('init', message => {
+  if (message.theme) applyTheme(message.theme);
+  board.setStrokes(message.strokes);
+  if (message.camera) board.setCamera(message.camera);
+  hint?.classList.toggle('hidden', (message.strokes?.length ?? 0) > 0);
+  if (!message.strokes?.length) showToast('Pizarra lista', 1500);
+});
+
+net.on('theme', message => applyTheme(message.theme));
+net.on('sync', message => {
+  board.setStrokes(message.strokes);
+  hint?.classList.toggle('hidden', board.strokes.length > 0 || board.active.size > 0);
+});
+
+net.on('camera', message => {
+  if (message.from === net.you) return;
+  if (message.camera) board.setCamera(message.camera);
+});
+
+net.on('stroke:begin', message => {
+  if (message.from === net.you) return;
+  board.beginStroke(message.stroke);
+  hint?.classList.toggle('hidden', true);
+});
+net.on('stroke:point', message => {
+  if (message.from === net.you) return;
+  board.addPoint(message.id, message.point);
+});
+net.on('stroke:end', message => {
+  if (message.from === net.you) return;
+  board.endStroke(message.id);
+  hint?.classList.toggle('hidden', board.strokes.length > 0 || board.active.size > 0);
+});
+net.on('stroke:cancel', message => board.cancelStroke(message.id));
+net.on('stroke:cancel:all', () => { board.cancelAll(); hint?.classList.toggle('hidden', board.strokes.length === 0); });
+net.on('cursor', message => board.setCursor(message));
+net.on('calibration:show', message => {
+  if (calibrationTimer) clearTimeout(calibrationTimer);
+  activeCalibrationToken = message.token ?? null;
+  const durationMs = Math.max(1000, Math.min(20000, Number(message.durationMs) || 5000));
+  calibrationOverlay.textContent = `Calibrando · ${Math.round(durationMs / 1000)}s · ${activeCalibrationToken ?? '—'}`;
+  calibrationOverlay.classList.add('show');
+  calibrationTimer = setTimeout(() => {
+    calibrationOverlay.classList.remove('show');
+    activeCalibrationToken = null;
+  }, durationMs);
+});
+net.on('calibration:ack', message => {
+  // Un ack tardío de otra sesión no debe cerrar la calibración vigente.
+  if (activeCalibrationToken && message.token && message.token !== activeCalibrationToken) return;
+  if (calibrationTimer) clearTimeout(calibrationTimer);
+  activeCalibrationToken = null;
+  calibrationOverlay.classList.remove('show');
+});
+
+net.connect();
+
+function resize() {
+  board.resize();
+}
+window.addEventListener('resize', resize);
+if ('ResizeObserver' in window) new ResizeObserver(resize).observe(canvas);
+requestAnimationFrame(resize);
+redrawWhenFontsReady(() => board.redraw());
