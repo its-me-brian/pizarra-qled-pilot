@@ -1,0 +1,24 @@
+# Tarea de infraestructura CI: instalar Playwright en el workflow cuando el PR
+# traiga specs E2E. NO incluye la adaptación de `board integrate` (tarea aparte).
+id: ci-playwright
+scope:
+  - .github/workflows/**
+  - contratos/**
+forbidden:
+  - src/**
+  - tests/**
+  - scripts/**
+  - package.json
+  - package-lock.json
+  - .rsc/**
+  - 01-TOOLS/**
+  - 02-DOCS/**
+depends_on: []
+risk: medium
+max_files_changed: 4
+timeout_minutes: 10
+done_check:
+  - node --test scripts/*.test.mjs
+evidence:
+  - test-output
+  - ci-run-url
