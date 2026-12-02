@@ -13,12 +13,24 @@ const opt = (name, fallback = undefined) => {
 };
 const skipBoard = process.argv.includes("--no-board") || process.argv.includes("--ci");
 const ciMode = process.argv.includes("--ci");
-const taskId = opt("task", process.env.BOARD_TASK ?? "local");
 const only = opt("only", null);
 
 function git(args, cwd = CWD) {
   return execFileSync("git", args, { cwd, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim();
 }
+
+// En CI el checkout es limpio (sin .board): la tarea y el contrato salen de
+// trailers del commit que dejó `board ship` (`Task:` / `Contract:`).
+function trailerValue(name) {
+  try {
+    const msg = git(["log", "-1", "--format=%B"]);
+    const m = msg.match(new RegExp(`^${name}:\\s*(.+)$`, "m"));
+    return m ? m[1].trim() : null;
+  } catch { return null; }
+}
+
+const taskId = opt("task", process.env.BOARD_TASK ?? (ciMode ? trailerValue("Task") ?? "local" : "local"));
+const contractPath = opt("contract") ?? (ciMode ? trailerValue("Contract") : null);
 const sha256 = (s) => crypto.createHash("sha256").update(s).digest("hex");
 function diffHash() {
   let base = "HEAD";
@@ -27,7 +39,6 @@ function diffHash() {
 }
 
 function loadTask() {
-  const contractPath = opt("contract");
   if (contractPath) {
     const c = parseContract(fs.readFileSync(path.resolve(contractPath), "utf8"));
     validateContract(c);
@@ -80,7 +91,10 @@ function stepBoundaries() {
 }
 
 function stepContractScope() {
-  if (!contract) return "sin contrato (modo legacy)";
+  if (!contract) {
+    if (ciMode) throw new Error("CI sin contrato: falta trailer `Contract: <path>` en el HEAD o --contract");
+    return "sin contrato (modo legacy)";
+  }
   const files = changedFiles();
   const outOfScope = files.filter((f) => !contract.scope.some((p) => matches(p, f)));
   const forbidden = files.filter((f) => (contract.forbidden ?? []).some((p) => matches(p, f)));

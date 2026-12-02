@@ -43,7 +43,7 @@ const unquote = (s) => s.replace(/^["']|["']$/g, "");
 export function parseContract(text) {
   const out = {};
   let list = null;
-  for (const raw of text.split(/\r?\n/)) {
+  for (const raw of String(text).replace(/^\uFEFF/, "").split(/\r?\n/)) {
     const line = raw.replace(/\s+#.*$/, "").trimEnd();
     if (!line.trim()) continue;
     const keyMatch = line.match(/^([A-Za-z_][\w-]*):\s*(.*)$/);
@@ -279,6 +279,7 @@ function main() {
         feature: opt("feature", contract?.scope?.[0]?.replace(/\/?\*\*.*$/, "").split("/").pop() ?? "?"),
         risk: contract?.risk ?? "low",
         contract,
+        contract_path: contractPath ? contractPath.replace(/\\/g, "/") : null,
         status: "todo",
         port: BASE_PORT + state.tasks.length + 1,
         branch: `task/${id}`,
@@ -425,7 +426,11 @@ function main() {
         break;
       }
       execFileSync("git", ["add", "-A"], { cwd: task.worktree });
-      execFileSync("git", ["commit", "-q", "-m", `feat(${task.feature}): ${task.slug}`], { cwd: task.worktree });
+      // Trailers: CI resuelve el contrato y la tarea desde el mensaje del commit.
+      const trailerLines = [`Task: ${task.id}`];
+      if (task.contract_path) trailerLines.push(`Contract: ${task.contract_path}`);
+      const message = `feat(${task.feature}): ${task.slug}\n\n${trailerLines.join("\n")}`;
+      execFileSync("git", ["commit", "-q", "-m", message], { cwd: task.worktree });
       task.shipSha = git(["rev-parse", "--short", "HEAD"], task.worktree);
       task.headSha = git(["rev-parse", "HEAD"], task.worktree);
       task.diffHash = diffHash(task.worktree);
