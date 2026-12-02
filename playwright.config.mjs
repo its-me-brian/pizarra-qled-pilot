@@ -12,6 +12,11 @@ const OUTPUT_DIR = process.env.E2E_OUTPUT
   ? path.resolve(process.env.E2E_OUTPUT)
   : path.resolve('.board', 'e2e', 'test-results');
 
+// Una sola fuente para host/puerto: la spec deriva de acá la URL del WS en
+// lugar de repetir el literal. E2E_BASE_URL permite apuntar a otra instancia.
+const PORT = Number(process.env.PORT ?? 4173);
+const BASE_URL = process.env.E2E_BASE_URL ?? `http://127.0.0.1:${PORT}`;
+
 export default defineConfig({
   testDir: './tests/e2e',
   timeout: 60_000,
@@ -21,18 +26,18 @@ export default defineConfig({
   reporter: [['list']],
   outputDir: OUTPUT_DIR,
   use: {
-    baseURL: 'http://127.0.0.1:4173',
+    baseURL: BASE_URL,
     trace: 'retain-on-failure',
     screenshot: 'only-on-failure',
     video: 'off',
   },
   webServer: {
     command: 'node server.js',
-    url: 'http://127.0.0.1:4173/health',
-    reuseExistingServer: !process.env.CI,
+    url: `${BASE_URL}/health`,
+    reuseExistingServer: false,
     timeout: 60_000,
     env: {
-      PORT: '4173',
+      PORT: String(PORT),
       PIZARRA_DATA: E2E_DATA,
     },
   },

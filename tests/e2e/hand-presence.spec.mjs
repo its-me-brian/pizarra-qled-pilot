@@ -13,6 +13,11 @@ const ARTIFACTS = process.env.E2E_ARTIFACTS
   : path.resolve(ROOT, '.board', 'e2e', 'artifacts');
 fs.mkdirSync(ARTIFACTS, { recursive: true });
 
+// Misma base que `playwright.config.mjs`: la URL del WebSocket se deriva en
+// vez de repetir el literal, y E2E_BASE_URL permite apuntar a otra instancia.
+const BASE_URL = process.env.E2E_BASE_URL ?? 'http://127.0.0.1:4173';
+const WS_URL = `${BASE_URL.replace(/^http/, 'ws')}/ws`;
+
 function headSha() {
   try {
     return execFileSync('git', ['rev-parse', 'HEAD'], { cwd: ROOT, encoding: 'utf8' }).trim();
@@ -57,7 +62,8 @@ test('HandTracker: presencia, estabilización y pinza deterministas', () => {
   feed(buildHand('pinch'), 500);
   expect(states.at(-1).stabilized).toBe(true);
 
-  // startFrames (3) + skipAfterStart (2): el dibujo aparece recién después.
+  // El primer frame muestreado tras estabilizar todavía no dibuja
+  // (closeFrames < startFrames); recién después se activa el trazo.
   const drawingFlags = [];
   for (const now of [520, 540, 560, 580, 600, 620]) {
     feed(buildHand('pinch'), now);
@@ -103,7 +109,7 @@ export { HandLandmarker };
 
 function connectTV() {
   return new Promise((resolve, reject) => {
-    const ws = new WebSocket('ws://127.0.0.1:4173/ws');
+    const ws = new WebSocket(WS_URL);
     const messages = [];
     const waiters = [];
 
@@ -280,28 +286,25 @@ test('/phone: pinza estable dibuja y la pérdida de mano resetea', async ({ page
       `cursor visible antes de estabilizar (texto: ${preStableText})`,
     ).toBe(true);
 
+    expect(drawAt).toBeGreaterThanOrEqual(stableAt);
+
+    // Confirmar que el trazo ya está en curso ANTES de perder la mano: así la
+    // pérdida ocurre a mitad de trazo, que es el caso que debe cerrarse.
     await tv.waitFor((m) => m.type === 'stroke:begin');
     await tv.waitFor((m) => m.type === 'stroke:point');
     await page.screenshot({ path: path.join(ARTIFACTS, 'screenshot-pinza-dibujando.png') });
 
-    // Mano abierta: termina el trazo sin dejar nada colgado.
-    const openAt = Date.now();
-    await page.evaluate(() => {
-      globalThis.__E2E_POSE = 'open';
-    });
-    await tv.waitFor((m) => m.type === 'stroke:end' && m.t >= openAt);
-    await tv.waitFor((m) => m.type === 'cursor' && m.visible === true && m.drawing === false && m.t >= openAt);
-    expect(drawAt).toBeGreaterThanOrEqual(stableAt);
-
-    // Pérdida de mano: más de 4 frames vacíos resetean el tracker y no debe
-    // quedar ningún trazo colgado. (El ocultado del cursor tras la pérdida
-    // depende de un timer de phone.js que se reprograma cada frame; se
-    // registra como diagnóstico y se atiende en una tarea aparte.)
+    // Pérdida de mano A MITAD DE TRAZO: el reset de >4 frames vacíos debe
+    // cerrar el trazo (stroke:end) y no dejar puntos nuevos colgados.
+    // (El ocultado del cursor tras la pérdida depende de un timer de
+    // phone.js que se reprograma cada frame; se registra como diagnóstico y
+    // se atiende en una tarea aparte.)
     const lostAt = Date.now();
     await page.evaluate(() => {
       globalThis.__E2E_POSE = 'none';
     });
     await expect.poll(() => page.locator('#gestureDebug').textContent()).toContain('Sin mano');
+    await tv.waitFor((m) => m.type === 'stroke:end' && m.t >= lostAt);
     const strokesAfterLoss = tv.messages.filter(
       (m) => (m.type === 'stroke:begin' || m.type === 'stroke:point') && m.t >= lostAt,
     );
