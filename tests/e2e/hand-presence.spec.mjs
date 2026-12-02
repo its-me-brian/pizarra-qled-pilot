@@ -263,6 +263,9 @@ test('/phone: pinza estable dibuja y la pérdida de mano resetea', async ({ page
       drawAt: window.__E2E_DRAW_AT,
     }));
 
+    // El envío de cursor está throttleado a 45 ms: esperar el primer mensaje
+    // de dibujo antes de contarlo evita una carrera con la UI.
+    await tv.waitFor((m) => m.type === 'cursor' && m.drawing === true, 5_000);
     const cursors = tv.messages.filter((m) => m.type === 'cursor');
     const drawingCursors = cursors.filter((m) => m.drawing === true);
     expect(drawingCursors.length).toBeGreaterThan(0);
