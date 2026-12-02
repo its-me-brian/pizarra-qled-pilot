@@ -32,10 +32,17 @@ function trailerValue(name) {
 const taskId = opt("task", process.env.BOARD_TASK ?? (ciMode ? trailerValue("Task") ?? "local" : "local"));
 const contractPath = opt("contract") ?? (ciMode ? trailerValue("Contract") : null);
 const sha256 = (s) => crypto.createHash("sha256").update(s).digest("hex");
+// Base del diff: `main` local (board/worktree) u `origin/main` (CI detached HEAD).
+function baseRef() {
+  for (const ref of ["main", "origin/main"]) {
+    try { git(["rev-parse", "--verify", "--quiet", ref]); return ref; } catch {}
+  }
+  return "HEAD";
+}
 function diffHash() {
-  let base = "HEAD";
-  try { git(["rev-parse", "--verify", "main"]); base = git(["merge-base", "HEAD", "main"]); } catch {}
-  return sha256(git(["diff", "--unified=0", `${base}...HEAD`, "--", "."]));
+  const base = baseRef();
+  const tip = base === "HEAD" ? "HEAD" : git(["merge-base", "HEAD", base]);
+  return sha256(git(["diff", "--unified=0", `${tip}...HEAD`, "--", "."]));
 }
 
 function loadTask() {
@@ -57,8 +64,7 @@ const contract = task?.contract ?? null;
 const scopeOnly = only ?? null;
 
 function changedFiles() {
-  let base = "HEAD";
-  try { git(["rev-parse", "--verify", "main"]); base = "main"; } catch {}
+  const base = baseRef();
   const tracked = git(["diff", "--name-only", `${base}...HEAD`, "--", "."]).split("\n").filter(Boolean);
   const unstaged = git(["diff", "--name-only", "--", "."]).split("\n").filter(Boolean);
   const staged = git(["diff", "--name-only", "--cached", "--", "."]).split("\n").filter(Boolean);
@@ -68,8 +74,7 @@ function changedFiles() {
 
 // Solo archivos trackeados: una spec nueva (creada por la tarea) no es "modificar".
 function changedTrackedFiles() {
-  let base = "HEAD";
-  try { git(["rev-parse", "--verify", "main"]); base = "main"; } catch {}
+  const base = baseRef();
   const tracked = git(["diff", "--name-only", `${base}...HEAD`, "--", "."]).split("\n").filter(Boolean);
   const unstaged = git(["diff", "--name-only", "--", "."]).split("\n").filter(Boolean);
   const staged = git(["diff", "--name-only", "--cached", "--", "."]).split("\n").filter(Boolean);

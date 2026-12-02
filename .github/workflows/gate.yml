@@ -1,4 +1,4 @@
-name: gate
+﻿name: gate
 
 on:
   pull_request:
@@ -19,8 +19,10 @@ jobs:
           ref: ${{ github.event.pull_request.head.sha }}
           fetch-depth: 0
 
+      # Trae la base a refs/remotes/origin/main (no toca `main` local: evita el
+      # error "refusing to fetch into branch checked out").
       - name: Fetch main (base del diff)
-        run: git fetch --no-tags origin +refs/heads/main:refs/heads/main
+        run: git fetch --no-tags origin +refs/heads/main:refs/remotes/origin/main
 
       - name: Setup Node
         uses: actions/setup-node@v4
