@@ -146,9 +146,9 @@ function stepDoneCheck() {
   const checks = contract?.done_check ?? [];
   if (!checks.length) return "sin done_check";
   for (const cmd of checks) {
-    const parts = cmd.trim().split(/\s+/);
-    const bin = parts[0] === "node" ? process.execPath : parts[0];
-    const r = spawnSync(bin, parts.slice(1), { cwd: CWD, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
+    // Vía shell para que los globs (`scripts/*.test.mjs`) y npx se resuelvan
+    // igual que los corre una persona. validateContract ya prohíbe | ; & < > `.
+    const r = spawnSync(cmd, { cwd: CWD, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], shell: true });
     if (r.status !== 0) {
       const out = `${r.stdout ?? ""}${r.stderr ?? ""}`.trim().split("\n").slice(-20).join("\n");
       throw new Error(`done_check falló: ${cmd}\n${out}`);
