@@ -383,37 +383,14 @@ export class HandTracker {
     this.handAge = 0;
   }
 
-  loop = () => {
-    if (!this.running) return;
-    this.frameId = requestAnimationFrame(this.loop);
-    const now = performance.now();
-    // Evita inferir 60 veces sobre el mismo fotograma de vídeo.
-    if (this.video.readyState < 2 || (this.video.currentTime === this.lastVideoTime) || now - this.lastTime < 24) return;
-    this.lastVideoTime = this.video.currentTime;
-    this.lastTime = now;
 
-    let result;
-    try {
-      result = this.landmarker.detectForVideo(this.video, now);
-      this.detectFailures = 0;
-      this.detectError = null;
-    } catch (error) {
-      this.detectFailures += 1;
-      this.detectError = error.message;
-      console.warn('[manos] Fallo al detectar:', error.message);
-      if (this.detectFailures >= 2) this.fallbackToCpu();
-      this.onUpdate?.(null);
-      return;
-    }
-
+  processDetection(result, now) {
     const landmarks = result?.landmarks?.[0];
     if (!landmarks || landmarks.length < 21) {
       this.missingFrames += 1;
       this.emptyFrames += 1;
       this.presentFrames = 0;
       this.firstSeenAt = null;
-      // Algunos Android con delegate GPU devuelven listas vacías sin lanzar
-      // error. Tras ~2 s sin una sola detección pasamos a CPU.
       if (this.emptyFrames === 60 && !this.cpuFallback) this.fallbackToCpu();
       if (this.missingFrames > 4) {
         this.resetGestureState();
@@ -423,36 +400,24 @@ export class HandTracker {
       }
       return;
     }
-
     this.emptyFrames = 0;
     this.missingFrames = 0;
     this.presentFrames += 1;
     if (this.firstSeenAt === null) this.firstSeenAt = now;
     this.handAge = now - this.firstSeenAt;
-
     const raw = mirror(landmarks[8]);
     this.lastRaw = raw;
     this.rawHistory.push({ x: raw.x, y: raw.y, t: now });
     if (this.rawHistory.length > 24) this.rawHistory.shift();
-
     const pinch = pinchMetrics(landmarks);
     const secondClear = secondFingerIsClear(pinch, this.tuning);
     const fingers = this.fingerVotes.next(fingerMetrics(landmarks));
     const handPresent = this.presentFrames >= 2;
     const stabilized = this.presentFrames >= 3 && this.handAge >= this.tuning.stabilizeMs;
-    const state = this.pinchDetector.update({
-      ...pinch,
-      secondClear,
-      stabilized,
-    });
-
+    const state = this.pinchDetector.update({ ...pinch, secondClear, stabilized });
     this.openFrames = fingers.extended >= 4 ? this.openFrames + 1 : 0;
     const openHand = this.openFrames >= this.tuning.openFrames;
-    if (openHand) {
-      this.pinchDetector.pinching = false;
-      this.pinchDetector.frames = 0;
-    }
-
+    if (openHand) { this.pinchDetector.pinching = false; this.pinchDetector.frames = 0; }
     const indexOut = fingers.fingers[0].extended;
     const canPoint = indexOut || this.pinchDetector.pinching;
     let candidate = 'índice';
@@ -464,26 +429,13 @@ export class HandTracker {
     this.gestureFrames = candidate === this.candidateGesture ? this.gestureFrames + 1 : 0;
     this.candidateGesture = candidate;
     if (this.gestureFrames >= 3) this.gesture = candidate;
-
     const mapped = this.mapPoint(raw);
     const smooth = this.smoother.next(mapped, now);
     const guarded = this.guard.next(smooth, (now - (this.lastEmitAt ?? now)) / 1000, now);
     this.lastEmitAt = now;
     if (guarded) this.lastPoint = { x: guarded.x, y: guarded.y };
-
     const pinching = this.pinchDetector.pinching && !openHand;
-    this.debug = {
-      pinchScore: pinch.ratio,
-      secondRatio: pinch.secondRatio,
-      secondClear,
-      closeFrames: state.closeFrames,
-      stabilized,
-      extended: fingers.extended,
-      handAge: Math.round(this.handAge),
-      span: pinch.span,
-      detectError: this.detectError,
-      cpuFallback: this.cpuFallback,
-    };
+    this.debug = { pinchScore: pinch.ratio, secondRatio: pinch.secondRatio, secondClear, closeFrames: state.closeFrames, stabilized, extended: fingers.extended, handAge: Math.round(this.handAge), span: pinch.span, detectError: this.detectError, cpuFallback: this.cpuFallback };
     this.onUpdate?.({
       point: guarded ? { x: guarded.x, y: guarded.y } : null,
       raw,
@@ -499,13 +451,33 @@ export class HandTracker {
       pinchScore: pinch.ratio,
       secondRatio: pinch.secondRatio,
       secondClear,
-      thresholds: {
-        close: this.tuning.pinchRatio,
-        release: this.tuning.pinchRatio * this.tuning.hysteresis,
-      },
+      thresholds: { close: this.tuning.pinchRatio, release: this.tuning.pinchRatio * this.tuning.hysteresis },
       debug: this.debug,
       tuning: this.tuning,
     });
+  }
+
+  loop = () => {
+    if (!this.running) return;
+    this.frameId = requestAnimationFrame(this.loop);
+    const now = performance.now();
+    if (this.video.readyState < 2 || (this.video.currentTime === this.lastVideoTime) || now - this.lastTime < 24) return;
+    this.lastVideoTime = this.video.currentTime;
+    this.lastTime = now;
+    let result;
+    try {
+      result = this.landmarker.detectForVideo(this.video, now);
+      this.detectFailures = 0;
+      this.detectError = null;
+    } catch (error) {
+      this.detectFailures += 1;
+      this.detectError = error.message;
+      console.warn('[manos] Fallo al detectar:', error.message);
+      if (this.detectFailures >= 2) this.fallbackToCpu();
+      this.onUpdate?.(null);
+      return;
+    }
+    this.processDetection(result, now);
   };
 
   mapPoint(raw) {

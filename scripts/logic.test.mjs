@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import {
   DEFAULT_TUNING,
   FingerVote,
+  HandTracker,
   MotionGuard,
   PinchDetector,
   fingerMetrics,
@@ -157,4 +158,89 @@ test('OneEuro2D filtra sin ReferenceError y respeta clamp', () => {
   assert.ok(Number.isFinite(c.x) && Number.isFinite(c.y));
   assert.ok(c.x >= 0 && c.x <= 1);
   assert.ok(c.y >= 0 && c.y <= 1);
+});
+
+
+function makeHandLandmarks({ extended = ['índice', 'medio', 'anular', 'meñique'], pinch = false } = {}) {
+  const lm = Array.from({ length: 21 }, () => ({ x: 0.5, y: 0.5 }));
+  lm[0] = { x: 0.5, y: 0.9 };
+  lm[9] = { x: 0.5, y: 0.7 };
+  const names = ['índice', 'medio', 'anular', 'meñique'];
+  const mcps = { índice: 5, medio: 9, anular: 13, meñique: 17 };
+  const pips = { índice: 6, medio: 10, anular: 14, meñique: 18 };
+  const tips = { índice: 8, medio: 12, anular: 16, meñique: 20 };
+  const xs = { índice: 0.38, medio: 0.62, anular: 0.74, meñique: 0.86 };
+  for (const name of names) {
+    const x = xs[name];
+    lm[mcps[name]] = { x, y: 0.68 };
+    lm[pips[name]] = { x, y: 0.60 };
+    lm[tips[name]] = { x, y: extended.includes(name) ? 0.44 : 0.66 };
+  }
+  // pulgar
+  lm[1] = { x: 0.56, y: 0.84 }; lm[2] = { x: 0.60, y: 0.78 }; lm[3] = { x: 0.62, y: 0.72 };
+  lm[4] = pinch ? { x: 0.40, y: 0.46 } : { x: 0.66, y: 0.66 }; // cerca del índice tip si pinch
+  if (pinch) { lm[8] = { x: 0.39, y: 0.45 }; } // índice tip cerca del pulgar
+  return lm;
+}
+
+test('HandTracker: presencia temprana, pinza gateada por estabilización, y reset al perder mano', () => {
+  const updates = [];
+  const tracker = new HandTracker({ onUpdate: (s) => updates.push(s), tuning: { ...DEFAULT_TUNING, stabilizeMs: 300 } });
+  const pointing = makeHandLandmarks({ extended: ['índice'] });
+  const pinchingHand = makeHandLandmarks({ extended: ['índice'], pinch: true });
+
+  // Frame 1: no hay presencia aún (necesita 2 frames para handPresent)
+  tracker.processDetection({ landmarks: [pointing] }, 1000);
+  let s = updates.at(-1);
+  assert.equal(s.handPresent, false);
+  assert.equal(s.stabilized, false);
+  assert.equal(s.visible, false);
+
+  // Frame 2: handPresent true, visible true, stabilized false (handAge < stabilizeMs)
+  tracker.processDetection({ landmarks: [pointing] }, 1016);
+  s = updates.at(-1);
+  assert.equal(s.handPresent, true);
+  assert.equal(s.visible, true);
+  assert.equal(s.stabilized, false);
+  assert.equal(s.pinching, false);
+
+  // Frames con geometría de pinza pero NO estabilizado: no debe cerrar pinza
+  for (let i = 0; i < 5; i++) tracker.processDetection({ landmarks: [pinchingHand] }, 1032 + i * 16);
+  s = updates.at(-1);
+  assert.equal(s.handPresent, true);
+  assert.equal(s.stabilized, false);
+  assert.equal(s.pinching, false);
+  assert.equal(s.drawing, false);
+
+  // Llega estabilización por tiempo+frames: stabilized true
+  tracker.processDetection({ landmarks: [pointing] }, 1400);
+  s = updates.at(-1);
+  assert.equal(s.stabilized, true);
+  assert.equal(s.handPresent, true);
+
+  // Ahora sí, pinza puede cerrar tras startFrames
+  for (let i = 0; i < 4; i++) tracker.processDetection({ landmarks: [pinchingHand] }, 1416 + i * 16);
+  s = updates.at(-1);
+  assert.equal(s.stabilized, true);
+  assert.equal(s.pinching, true);
+
+  // Perder mano: tras >4 frames vacíos resetea y emite null
+  for (let i = 0; i < 5; i++) tracker.processDetection({ landmarks: [] }, 1500 + i * 16);
+  assert.equal(updates.at(-1), null);
+  assert.equal(tracker.presentFrames, 0);
+  assert.equal(tracker.firstSeenAt, null);
+});
+
+test('OneEuro2D clamp boundaries: configure clamp dentro de rango', () => {
+  const f = new OneEuro2D();
+  f.configure({ minCutoff: 999, beta: -1, dCutoff: 0, maxJump: 99 });
+  assert.equal(f.minCutoff, 4);
+  assert.equal(f.beta, 0);
+  assert.equal(f.dCutoff, 0.1);
+  assert.equal(f.maxJump, 1);
+  f.configure({ minCutoff: 0.01, beta: 0.02, dCutoff: 2, maxJump: 0.5 });
+  assert.equal(f.minCutoff, 0.1);
+  assert.equal(f.beta, 0.02);
+  assert.equal(f.dCutoff, 2);
+  assert.equal(f.maxJump, 0.5);
 });
