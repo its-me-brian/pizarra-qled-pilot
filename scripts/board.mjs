@@ -45,7 +45,9 @@ export function parseContract(text) {
   let list = null;
   for (const raw of String(text).replace(/^\uFEFF/, "").split(/\r?\n/)) {
     const line = raw.replace(/\s+#.*$/, "").trimEnd();
-    if (!line.trim()) continue;
+    const trimmed = line.trim();
+    // Ignora líneas vacías y comentarios YAML (incluidos los que empiezan con #).
+    if (!trimmed || trimmed.startsWith("#")) continue;
     const keyMatch = line.match(/^([A-Za-z_][\w-]*):\s*(.*)$/);
     if (keyMatch) {
       const [, key, rest] = keyMatch;
