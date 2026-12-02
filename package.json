@@ -16,7 +16,9 @@
     "prepare:pdf": "node scripts/prepare-pdfjs.mjs",
     "smoke": "node scripts/smoke-test.mjs",
     "test:engine": "node scripts/engine-test.mjs",
-    "test": "node --test scripts/*.test.mjs"
+    "test": "node --test scripts/*.test.mjs",
+    "board": "node scripts/board.mjs",
+    "gate": "node scripts/gate.mjs"
   },
   "dependencies": {
     "@mediapipe/tasks-vision": "^1.2.3",

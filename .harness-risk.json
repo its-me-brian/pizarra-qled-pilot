@@ -1,0 +1,16 @@
+{
+  "version": 1,
+  "trunks": ["main"],
+  "rules": [
+    { "class": "server-core", "tier": 2, "path": "^server\\.js$",
+      "because": "Toca el servidor HTTP/WS compartido: afecta a TV, móvil y datos." },
+    { "class": "hand-core", "tier": 2, "path": "^src/(hand|homography)\\.js$",
+      "because": "Núcleo de detección de manos y homografía: un error rompe el trazo." },
+    { "class": "specs", "tier": 2, "path": "^scripts/.*\\.test\\.mjs$",
+      "because": "Editar una spec congelada convierte el gate en decorado." },
+    { "class": "gate", "tier": 2, "path": "^scripts/(gate|board)\\.mjs$",
+      "because": "El gate no se modifica para pasar el gate." },
+    { "class": "ci-policy", "tier": 2, "path": "^(\\.github/workflows/|\\.github/CODEOWNERS|contratos/)",
+      "because": "Cambiar CI/contratos/CODEOWNERS cambia las reglas del examen." }
+  ]
+}
