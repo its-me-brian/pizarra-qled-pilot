@@ -1,0 +1,47 @@
+# Contrato candidato para PizarraQLED.
+# Baseline: 89b5038. Contrastar el formato de `evidence` con contratos/T1-greet.yaml
+# antes de commitear; no inventar compatibilidad con el parser.
+id: e2e-hand-presence
+scope:
+  - tests/e2e/**
+  - scripts/e2e/**
+  - fixtures/hand-landmarks/**
+  - playwright.config.*
+  - package.json
+  - package-lock.json
+forbidden:
+  - src/**
+  - scripts/logic.test.mjs
+  - scripts/board.mjs
+  - scripts/gate.mjs
+  - contratos/**
+  - .github/**
+  - .rsc/**
+  - 01-TOOLS/**
+  - 02-DOCS/**
+depends_on: []
+risk: medium
+max_files_changed: 8
+timeout_minutes: 30
+done_check:
+  - node --test scripts/*.test.mjs
+  - npx playwright test tests/e2e/hand-presence.spec.mjs
+evidence:
+  - test-output
+  - playwright-trace
+  - screenshot-cursor-antes-de-estabilizar
+  - console-log-sin-errores
+
+# Criterios de aceptación, para el brief y la revisión independiente:
+#
+# 1. La secuencia de landmarks es grabada o sintética; no requiere cámara física.
+# 2. Frame 1: mano todavía no presente y cursor no visible.
+# 3. Frame 2 con handAge < stabilizeMs: cursor visible, stabilized=false.
+# 4. Geometría de pinza antes de estabilizar: no inicia dibujo ni trazo.
+# 5. Tras frames + tiempo de estabilización: la pinza puede cerrar y dibujar.
+# 6. Pérdida de mano durante más de 4 frames: reset, sin trazo colgado.
+# 7. Consola y pageerror sin errores; OneEuro2D no produce ReferenceError.
+# 8. Trace, capturas y consola quedan en artifacts/e2e/e2e-hand-presence/
+#    y la evidencia JSON referencia el head SHA revisado.
+# 9. Cualquier cambio necesario bajo src/** queda fuera de esta tarea:
+#    detener como blocked/needs_context y abrir una tarea funcional separada.
