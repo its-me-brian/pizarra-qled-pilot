@@ -1,0 +1,9 @@
+name: hello
+on:
+  pull_request:
+  push:
+jobs:
+  hi:
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo hello-event
