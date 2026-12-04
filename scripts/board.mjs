@@ -230,9 +230,9 @@ function cleanRuntime(taskId) {
   }
 }
 
-function greenEvidence(taskId) {
-  if (!fs.existsSync(path.join(BOARD, "evidence"))) return null;
-  const hits = fs
+function allEvidence(taskId) {
+  if (!fs.existsSync(path.join(BOARD, "evidence"))) return [];
+  return fs
     .readdirSync(path.join(BOARD, "evidence"))
     .filter((f) => f.startsWith(`${taskId}-`) && f.endsWith(".json"))
     .map((f) => {
@@ -243,7 +243,19 @@ function greenEvidence(taskId) {
       }
     })
     .filter(Boolean);
-  return hits.find((e) => e.ok === true) ?? null;
+}
+
+function greenEvidence(taskId) {
+  return allEvidence(taskId).find((e) => e.ok === true) ?? null;
+}
+
+// Evidencia atada al ship actual: mismo head corto y mismo diff_hash.
+function greenEvidenceFor(task) {
+  return allEvidence(task.id).find((e) =>
+    e.ok === true &&
+    (!task.headSha || e.head === task.headSha.slice(0, 7)) &&
+    (!task.diffHash || e.diff_hash === task.diffHash)
+  ) ?? null;
 }
 
 function latestReview(taskId) {
@@ -436,12 +448,16 @@ function main() {
 
     case "done": {
       const task = find(state, positional[0]);
-      if (!greenEvidence(task.id)) {
-        console.error(`${task.id} no tiene evidencia de gate verde. Corré: node scripts/gate.mjs --task=${task.id}`);
+      const hasPr = Boolean(task.prNumber || task.prUrl);
+      const evidence = hasPr ? greenEvidenceFor(task) : greenEvidence(task.id);
+      if (!evidence) {
+        const reason = hasPr
+          ? "no tiene evidencia de gate verde para el head/diff actual"
+          : "no tiene evidencia de gate verde";
+        console.error(`${task.id} ${reason}. Corré: node scripts/gate.mjs --task=${task.id}`);
         process.exit(2);
       }
 
-      const hasPr = Boolean(task.prNumber || task.prUrl);
       if (hasPr) {
         const selector = task.prNumber ? String(task.prNumber) : String(task.prUrl);
         const pr = ghJson([
@@ -578,8 +594,8 @@ function main() {
           console.error(`${t.id} cambió desde el ship: head ${head.slice(0, 8)}!=${t.headSha.slice(0, 8)} o diff ${dh.slice(0, 12)}!=${t.diffHash.slice(0, 12)}`);
           process.exit(2);
         }
-        if (!greenEvidence(t.id)) {
-          console.error(`${t.id} no tiene evidencia de gate verde. Corré: node scripts/gate.mjs --task=${t.id}`);
+        if (!greenEvidenceFor(t)) {
+          console.error(`${t.id} no tiene evidencia de gate verde para el head/diff actual. Corré: node scripts/gate.mjs --task=${t.id}`);
           process.exit(2);
         }
         const review = approvedReviewFor(t);

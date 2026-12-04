@@ -503,3 +503,45 @@ test('ship emite trailer Contract derivado del contrato si falta contract_path',
   assert.equal(after.contract_path, 'contratos/integrate-pr.yaml');
   assert.equal(after.headSha, git(['rev-parse', 'HEAD'], t.worktree));
 });
+
+test('integrate falla si la evidencia verde es de otro head/diff', () => {
+  const { root, repo } = initRepo();
+  const fake = writeFakeGh(root);
+  const t = setupTask(repo, { green: false });
+  writeGreenEvidence(repo, 'T2', 'deadbee', t.diffHash);
+  const res = board(repo, ['integrate', 'T2'], { ...envFor(fake), GH_PR_HEAD: t.head });
+  assert.notEqual(res.status, 0);
+  assert.match(res.stderr + res.stdout, /evidencia de gate verde para el head\/diff actual/);
+  assert.equal(loadState(repo).tasks[0].status, 'done');
+  assert.equal(getGhState(fake.stateFile).prs.length, 0);
+});
+
+test('done con PR rechaza evidencia de otro head/diff', () => {
+  const { root, repo, origin } = initRepo();
+  const fake = writeFakeGh(root);
+  const t = setupTask(repo);
+  const env = { ...envFor(fake), GH_PR_HEAD: t.head };
+  boardOk(repo, ['integrate', 'T2'], env);
+
+  const mergeRepo = path.join(root, 'merge-clone');
+  git(['clone', origin, mergeRepo], root);
+  git(['config', 'user.email', 'test@example.com'], mergeRepo);
+  git(['config', 'user.name', 'Test'], mergeRepo);
+  git(['checkout', 'main'], mergeRepo);
+  git(['merge', '--no-ff', 'origin/task/T2', '-m', 'merge pr 1'], mergeRepo);
+  git(['push', 'origin', 'main'], mergeRepo);
+  const mergeOid = git(['rev-parse', 'HEAD'], mergeRepo);
+
+  const ghState = getGhState(fake.stateFile);
+  ghState.prs[0].state = 'MERGED';
+  ghState.prs[0].headRefOid = t.head;
+  ghState.prs[0].mergeCommit = { oid: mergeOid };
+  setGhState(fake.stateFile, ghState);
+
+  writeGreenEvidence(repo, 'T2', 'deadbee', t.diffHash);
+  const res = board(repo, ['done', 'T2'], env);
+  assert.notEqual(res.status, 0);
+  assert.match(res.stderr + res.stdout, /evidencia de gate verde para el head\/diff actual/);
+  const state = loadState(repo);
+  assert.equal(state.tasks[0].status, 'in_review');
+});
