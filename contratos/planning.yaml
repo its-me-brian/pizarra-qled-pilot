@@ -1,0 +1,34 @@
+id: planning
+scope:
+  - contratos/**
+forbidden:
+  - src/**
+  - scripts/**
+  - tests/**
+  - fixtures/**
+  - .github/**
+  - package.json
+  - package-lock.json
+  - .rsc/**
+  - 01-TOOLS/**
+  - 02-DOCS/**
+  - data/**
+depends_on: []
+risk: medium
+max_files_changed: 4
+timeout_minutes: 15
+done_check:
+  - node --test scripts/*.test.mjs
+evidence:
+  - test-output
+  - ci-run-url
+
+# Contrato reusable para PRs de planificaciÃ³n que sÃ³lo agregan o modifican
+# contratos bajo contratos/**. No habilita implementaciÃ³n.
+#
+# El PR debe incluir este archivo si todavÃ­a no existe en main y declarar:
+#   Task: planning-<tema>
+#   Contract: contratos/planning.yaml
+#
+# Cualquier cambio fuera de contratos/** queda fuera de scope y prohibido.
+# El merge sigue siendo manual y requiere gate verde.

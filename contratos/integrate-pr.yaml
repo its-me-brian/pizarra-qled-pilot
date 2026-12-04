@@ -1,0 +1,57 @@
+id: integrate-pr
+scope:
+  - scripts/board.mjs
+  - tests/integration/**
+forbidden:
+  - src/**
+  - scripts/gate.mjs
+  - scripts/*.test.mjs
+  - tests/e2e/**
+  - fixtures/**
+  - contratos/**
+  - .github/**
+  - package.json
+  - package-lock.json
+  - .rsc/**
+  - 01-TOOLS/**
+  - 02-DOCS/**
+depends_on:
+  - T1
+risk: high
+max_files_changed: 4
+timeout_minutes: 45
+done_check:
+  - node --test tests/integration/board-pr.test.mjs
+  - node --test scripts/*.test.mjs
+evidence:
+  - test-output
+  - ci-run-url
+  - pr-url
+  - manual-merge-verification
+
+# T2: adaptar la integraciÃ³n al flujo protegido sin auto-merge.
+#
+# Flujo esperado:
+#   ship -> review -> gate local -> done (implementaciÃ³n terminada)
+#   -> integrate (push de la rama + PR, estado in_review)
+#   -> gate/CI en el PR -> merge manual -> done (verifica el merge)
+#   -> integrated.
+#
+# Criterios de aceptaciÃ³n:
+# 1. `board integrate` no crea ramas integration/*, no mergea localmente,
+#    no hace push a main y nunca invoca `gh pr merge` ni `--auto`.
+# 2. Hace push sin force de la rama de la tarea y crea o reutiliza un PR
+#    contra main. Reejecutarlo no duplica PRs. Guarda nÃºmero, URL y head SHA.
+# 3. Falla si el head de la rama no coincide con task.headSha/task.diffHash,
+#    si falta evidencia verde o si la review no corresponde a ese head/diff.
+# 4. Un PR creado deja la tarea en `in_review`; no la marca integrada.
+# 5. `board done` antes del PR conserva su comportamiento actual. DespuÃ©s
+#    del PR sÃ³lo marca `integrated` si GitHub reporta MERGED, el head del PR
+#    coincide con task.headSha y el merge commit es ancestro de origin/main.
+# 6. Si el PR sigue abierto, fue cerrado sin merge o cambiÃ³ el head, `done`
+#    falla sin cambiar el estado y explica el motivo.
+# 7. Los tests usan repos temporales y un `gh` falso; no tocan GitHub real,
+#    no requieren credenciales y verifican tambiÃ©n la ausencia de auto-merge.
+# 8. La validaciÃ³n real push+PR se harÃ¡ con una tarea posterior o un repo
+#    sandbox. El PR de T2 se crea manualmente: la herramienta nueva no puede
+#    ser requisito para mergear su propia implementaciÃ³n.
