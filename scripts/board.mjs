@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Tablero + dispatcher mínimo.
 // Vive siempre en el checkout principal: los worktrees NO tienen su propio .board.
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
@@ -246,6 +246,39 @@ function greenEvidence(taskId) {
   return hits.find((e) => e.ok === true) ?? null;
 }
 
+function latestReview(taskId) {
+  const file = path.join(BOARD, "reviews", `${taskId}.json`);
+  if (!fs.existsSync(file)) return null;
+  try {
+    const data = JSON.parse(fs.readFileSync(file, "utf8"));
+    return data.latest ?? null;
+  } catch {
+    return null;
+  }
+}
+
+function approvedReviewFor(task) {
+  const review = latestReview(task.id);
+  if (!review) return null;
+  if (review.verdict !== "approve") return null;
+  if (review.critical) return null;
+  if (task.headSha && review.head_sha !== task.headSha) return null;
+  if (task.diffHash && review.diff_hash !== task.diffHash) return null;
+  return review;
+}
+
+function gh(args, cwd = ROOT) {
+  const bin = process.env.GH_BIN ?? "gh";
+  const opts = { cwd, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] };
+  if (process.platform === "win32" && /\.(cmd|bat)$/i.test(bin)) opts.shell = true;
+  return execFileSync(bin, args, opts).trim();
+}
+
+function ghJson(args, cwd = ROOT) {
+  const out = gh(args, cwd);
+  return out ? JSON.parse(out) : null;
+}
+
 function main() {
   const args = process.argv.slice(2);
   const command = args[0];
@@ -407,6 +440,50 @@ function main() {
         console.error(`${task.id} no tiene evidencia de gate verde. Corré: node scripts/gate.mjs --task=${task.id}`);
         process.exit(2);
       }
+
+      const hasPr = Boolean(task.prNumber || task.prUrl);
+      if (hasPr) {
+        const selector = task.prNumber ? String(task.prNumber) : String(task.prUrl);
+        const pr = ghJson([
+          "pr", "view", selector,
+          "--json", "number,url,state,headRefOid,mergeCommit",
+        ], ROOT);
+        if (!pr) {
+          console.error(`${task.id} no se pudo leer el PR ${selector}`);
+          process.exit(2);
+        }
+        if (pr.headRefOid && task.headSha && pr.headRefOid !== task.headSha) {
+          console.error(`${task.id} el PR cambió de head (${String(pr.headRefOid).slice(0, 8)} != ${task.headSha.slice(0, 8)}); la review/evidencia ya no aplica`);
+          process.exit(2);
+        }
+        if (pr.state !== "MERGED") {
+          console.error(`${task.id} el PR no está mergeado (state=${pr.state ?? "desconocido"}). Hacé merge manual y reintentá.`);
+          process.exit(2);
+        }
+        const mergeOid = pr.mergeCommit?.oid;
+        if (!mergeOid) {
+          console.error(`${task.id} GitHub no reporta mergeCommit; no se puede verificar el merge`);
+          process.exit(2);
+        }
+        git(["fetch", "origin", "main"], ROOT);
+        const merged = spawnSync("git", ["merge-base", "--is-ancestor", mergeOid, "origin/main"], {
+          cwd: ROOT,
+          stdio: "ignore",
+        });
+        if (merged.status !== 0) {
+          console.error(`${task.id} el merge commit ${mergeOid.slice(0, 8)} no está en origin/main`);
+          process.exit(2);
+        }
+        task.status = "integrated";
+        task.mergeCommit = mergeOid;
+        task.note = positional.slice(1).join(" ") || `integrada vía PR #${pr.number ?? selector}`;
+        task.updatedAt = new Date().toISOString();
+        save(state);
+        event(task.id, actor, "integrated", task.note);
+        console.log(`${task.id} integrated · PR #${pr.number ?? selector} · merge=${mergeOid.slice(0, 8)}`);
+        break;
+      }
+
       task.status = "done";
       task.note = positional.slice(1).join(" ") || task.note;
       task.updatedAt = new Date().toISOString();
@@ -479,52 +556,87 @@ function main() {
       const ids = String(positional[0] ?? "").split(",").filter(Boolean);
       const tasks = ids.map((id) => find(state, id));
       for (const t of tasks) {
-        if (!CLOSED.has(t.status)) {
-          console.error(`${t.id} no está cerrada (${t.status})`);
+        if (t.status === "integrated") {
+          console.log(`${t.id} ya está integrada`);
+          continue;
+        }
+        if (!CLOSED.has(t.status) && t.status !== "in_review") {
+          console.error(`${t.id} no está lista para integrar (${t.status})`);
           process.exit(2);
         }
-        if (!t.shipSha) {
-          try {
-            const ahead = git(["rev-list", "--count", `main..${t.branch}`], ROOT);
-            if (Number(ahead) === 0) { console.log(`${t.id} ya está en main, se omite merge`); continue; }
-          } catch {}
-          console.error(`${t.id} no tiene shipSha`);
+        if (!t.shipSha || !t.headSha || !t.diffHash) {
+          console.error(`${t.id} no tiene ship/head/diff registrados. Corré ship primero.`);
           process.exit(2);
         }
-      }
-      const branch = `integration/${Date.now()}`;
-      git(["checkout", "-q", "-b", branch, "main"]);
-      event(ids.join("+"), actor, "integrate", `rama ${branch}`);
-      try {
-        for (const t of tasks) {
-          let ahead = "1";
-          try { ahead = git(["rev-list", "--count", `main..${t.branch}`], ROOT); } catch {}
-          if (Number(ahead) === 0) continue;
-          git(["merge", "-q", "--no-ff", t.branch, "-m", `merge: ${t.slug}`]);
-          event(t.id, actor, "merged", branch);
+        const cwd = fs.existsSync(t.worktree) ? t.worktree : ROOT;
+        const head = git(["rev-parse", "HEAD"], cwd);
+        const dh = diffHash(cwd);
+        if (head !== t.headSha || dh !== t.diffHash) {
+          console.error(`${t.id} cambió desde el ship: head ${head.slice(0, 8)}!=${t.headSha.slice(0, 8)} o diff ${dh.slice(0, 12)}!=${t.diffHash.slice(0, 12)}`);
+          process.exit(2);
         }
-        execFileSync(process.execPath, [path.join(ROOT, "scripts", "gate.mjs"), "--no-board"], {
-          cwd: ROOT,
-          stdio: "inherit",
-        });
-        for (const t of tasks) {
-          t.status = "integrated";
-          t.updatedAt = new Date().toISOString();
-          cleanRuntime(t.id);
+        if (!greenEvidence(t.id)) {
+          console.error(`${t.id} no tiene evidencia de gate verde. Corré: node scripts/gate.mjs --task=${t.id}`);
+          process.exit(2);
         }
+        const review = approvedReviewFor(t);
+        if (!review) {
+          console.error(`${t.id} no tiene review aprobada para el head/diff actual`);
+          process.exit(2);
+        }
+
+        git(["push", "-u", "origin", t.branch], cwd);
+
+        const existing = ghJson([
+          "pr", "list",
+          "--head", t.branch,
+          "--base", "main",
+          "--state", "all",
+          "--json", "number,url,headRefOid,state",
+          "--limit", "10",
+        ], ROOT);
+        const existingList = Array.isArray(existing) ? existing : (existing ? [existing] : []);
+        let pr = existingList.find((p) => p.state === "OPEN") ?? existingList[0] ?? null;
+        if (!pr) {
+          const createdUrl = gh([
+            "pr", "create",
+            "--base", "main",
+            "--head", t.branch,
+            "--title", `feat(${t.feature}): ${t.slug}`,
+            "--body", `Task: ${t.id}\nContract: ${t.contract_path ?? ""}\nHead: ${t.headSha}`,
+          ], ROOT);
+          const created = ghJson([
+            "pr", "list",
+            "--head", t.branch,
+            "--base", "main",
+            "--state", "open",
+            "--json", "number,url,headRefOid,state",
+            "--limit", "1",
+          ], ROOT);
+          pr = Array.isArray(created) ? created[0] : null;
+          if (!pr && createdUrl) {
+            pr = { url: createdUrl, headRefOid: t.headSha, state: "OPEN", number: null };
+          }
+        }
+
+        if (!pr?.url && !pr?.number) {
+          console.error(`${t.id} no se pudo crear ni localizar un PR para ${t.branch}`);
+          process.exit(2);
+        }
+        if (pr.headRefOid && pr.headRefOid !== t.headSha) {
+          console.error(`${t.id} el PR apunta a otro head (${String(pr.headRefOid).slice(0, 8)} != ${t.headSha.slice(0, 8)})`);
+          process.exit(2);
+        }
+
+        t.status = "in_review";
+        t.prNumber = pr.number ?? t.prNumber ?? null;
+        t.prUrl = pr.url ?? t.prUrl ?? null;
+        t.prHeadSha = pr.headRefOid ?? t.headSha;
+        t.note = `PR abierto · ${t.prUrl ?? t.prNumber ?? t.branch}`;
+        t.updatedAt = new Date().toISOString();
         save(state);
-        console.log(`INTEGRACIÓN VERDE · ${branch} · ${tasks.map((t) => t.id).join("+")}`);
-      } catch (error) {
-        try { git(["merge", "--abort"]); } catch {}
-        for (const t of tasks) {
-          t.status = "blocked";
-          t.note = `integración fallida en ${branch}`;
-          t.updatedAt = new Date().toISOString();
-        }
-        save(state);
-        event(ids.join("+"), actor, "integration-failed", branch);
-        console.error(`INTEGRACIÓN ROJA · ${branch} quedó para inspección · ${String(error.message ?? error).split("\n")[0]}`);
-        process.exit(1);
+        event(t.id, actor, "pr-opened", t.note);
+        console.log(`${t.id} in_review · ${t.prUrl ?? t.prNumber}`);
       }
       break;
     }
