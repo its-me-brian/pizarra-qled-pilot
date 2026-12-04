@@ -68,7 +68,7 @@ function writeFakeGh(root) {
   fs.writeFileSync(stateFile, JSON.stringify({ prs: [] }, null, 2));
 
   const isWin = process.platform === 'win32';
-  const cmdPath = path.join(binDir, 'gh.cmd');
+  const cmdPath = path.join(binDir, isWin ? 'gh.cmd' : 'gh');
   const jsPath = path.join(binDir, 'gh-fake.cjs').replace(/\\/g, '/');
   const script = `#!/usr/bin/env node
 const fs = require('node:fs');
@@ -477,3 +477,29 @@ test('done rechaza merge commit que no esta en origin/main', () => {
   assert.equal(state.tasks[0].status, 'in_review');
 });
 
+
+test('ship emite trailer Contract derivado del contrato si falta contract_path', () => {
+  const { repo } = initRepo();
+  const t = setupTask(repo);
+  const state = loadState(repo);
+  const task = state.tasks[0];
+  task.contract_path = null;
+  task.feature = 'board';
+  task.status = 'claimed';
+  task.headSha = null;
+  task.shipSha = null;
+  task.diffHash = null;
+  saveState(repo, state);
+
+  write(path.join(t.worktree, 'scripts', 'board.mjs'), fs.readFileSync(path.join(t.worktree, 'scripts', 'board.mjs'), 'utf8') + '\n// ship trailer\n');
+  const res = boardOk(repo, ['ship', 'T2']);
+  assert.match(res.stdout, /shipped/);
+
+  const msg = git(['log', '-1', '--format=%B'], t.worktree);
+  assert.match(msg, /^Task: T2$/m);
+  assert.match(msg, /^Contract: contratos\/integrate-pr\.yaml$/m);
+
+  const after = loadState(repo).tasks[0];
+  assert.equal(after.contract_path, 'contratos/integrate-pr.yaml');
+  assert.equal(after.headSha, git(['rev-parse', 'HEAD'], t.worktree));
+});

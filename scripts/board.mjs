@@ -506,8 +506,11 @@ function main() {
       }
       execFileSync("git", ["add", "-A"], { cwd: task.worktree });
       // Trailers: CI resuelve el contrato y la tarea desde el mensaje del commit.
+      // `contract_path` puede faltar en tareas viejas: se deriva del id del contrato.
+      const contractPath = task.contract_path ?? (task.contract?.id ? `contratos/${task.contract.id}.yaml` : null);
+      if (contractPath) task.contract_path = contractPath;
       const trailerLines = [`Task: ${task.id}`];
-      if (task.contract_path) trailerLines.push(`Contract: ${task.contract_path}`);
+      if (contractPath) trailerLines.push(`Contract: ${contractPath}`);
       const message = `feat(${task.feature}): ${task.slug}\n\n${trailerLines.join("\n")}`;
       execFileSync("git", ["commit", "-q", "-m", message], { cwd: task.worktree });
       task.shipSha = git(["rev-parse", "--short", "HEAD"], task.worktree);
