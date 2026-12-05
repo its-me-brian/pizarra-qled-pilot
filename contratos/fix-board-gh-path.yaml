@@ -1,0 +1,47 @@
+﻿id: fix-board-gh-path
+scope:
+  - scripts/board.mjs
+  - tests/integration/board-pr.test.mjs
+forbidden:
+  - src/**
+  - scripts/gate.mjs
+  - .github/**
+  - contratos/**
+  - tests/e2e/**
+  - fixtures/**
+  - package.json
+  - package-lock.json
+  - .rsc/**
+  - 01-TOOLS/**
+  - 02-DOCS/**
+  - data/**
+depends_on:
+  - T2
+risk: high
+max_files_changed: 4
+timeout_minutes: 45
+done_check:
+  - node --test tests/integration/board-pr.test.mjs
+  - node --test scripts/*.test.mjs
+evidence:
+  - test-output
+  - ci-run-url
+  - pr-url
+  - manual-merge-verification
+
+# Hotfix: `board.mjs` ejecuta `gh` vía execFileSync con `shell:true` en
+# Windows para .cmd/.bat. Si la ruta del binario (GH_BIN / gh.cmd) contiene
+# espacios, cmd.exe parte la ruta y falla (ej. "C:\Users\ThinkPad" no se
+# reconoce...). Esto rompe integrate/done y explica flakes cuando os.tmpdir()
+# devuelve ruta larga con espacios.
+#
+# El fix debe:
+# - preservar intactos el binario y TODOS los argumentos (incluidos los que
+#   llevan espacios, como --title/--body o equivalentes).
+# - no bastar con quotear sólo la ruta del binario; el quoting debe cubrir args.
+# - mantener el comportamiento no-Windows.
+#
+# La regresión en tests/integration/board-pr.test.mjs debe:
+# - reproducir GH_BIN apuntando a un .cmd dentro de una ruta con espacios.
+# - verificar que el comando se ejecutó y que los argumentos llegaron intactos
+#   (no truncados / no partidos por espacios).
