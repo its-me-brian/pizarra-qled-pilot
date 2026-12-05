@@ -279,10 +279,20 @@ function approvedReviewFor(task) {
   return review;
 }
 
+function winCmdQuote(arg) {
+  const s = String(arg ?? "");
+  if (s === "") return '""';
+  if (!/[\s"^&|<>()%!]/.test(s)) return s;
+  return `"${s.replace(/"/g, '""')}"`;
+}
+
 function gh(args, cwd = ROOT) {
   const bin = process.env.GH_BIN ?? "gh";
   const opts = { cwd, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] };
-  if (process.platform === "win32" && /\.(cmd|bat)$/i.test(bin)) opts.shell = true;
+  if (process.platform === "win32" && /\.(cmd|bat)$/i.test(bin)) {
+    const line = [bin, ...args].map(winCmdQuote).join(" ");
+    return execFileSync(line, { ...opts, shell: true }).trim();
+  }
   return execFileSync(bin, args, opts).trim();
 }
 
@@ -617,13 +627,22 @@ function main() {
         const existingList = Array.isArray(existing) ? existing : (existing ? [existing] : []);
         let pr = existingList.find((p) => p.state === "OPEN") ?? existingList[0] ?? null;
         if (!pr) {
-          const createdUrl = gh([
-            "pr", "create",
-            "--base", "main",
-            "--head", t.branch,
-            "--title", `feat(${t.feature}): ${t.slug}`,
-            "--body", `Task: ${t.id}\nContract: ${t.contract_path ?? ""}\nHead: ${t.headSha}`,
-          ], ROOT);
+          const body = `Task: ${t.id}\nContract: ${t.contract_path ?? ""}\nHead: ${t.headSha}`;
+          const bodyFile = path.join(BOARD, "tmp", `pr-body-${t.id}.txt`);
+          fs.mkdirSync(path.dirname(bodyFile), { recursive: true });
+          fs.writeFileSync(bodyFile, body);
+          let createdUrl;
+          try {
+            createdUrl = gh([
+              "pr", "create",
+              "--base", "main",
+              "--head", t.branch,
+              "--title", `feat(${t.feature}): ${t.slug}`,
+              "--body-file", bodyFile,
+            ], ROOT);
+          } finally {
+            try { fs.unlinkSync(bodyFile); } catch {}
+          }
           const created = ghJson([
             "pr", "list",
             "--head", t.branch,
