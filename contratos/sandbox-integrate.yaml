@@ -1,0 +1,31 @@
+id: sandbox-integrate
+scope:
+  - tests/integration/sandbox/smoke.txt
+forbidden:
+  - src/**
+  - scripts/**
+  - contratos/**
+  - .github/**
+  - tests/e2e/**
+  - fixtures/**
+  - package.json
+  - package-lock.json
+  - .rsc/**
+  - 01-TOOLS/**
+  - 02-DOCS/**
+  - data/**
+depends_on:
+  - T2
+risk: medium
+max_files_changed: 1
+timeout_minutes: 15
+done_check:
+  - node --test scripts/*.test.mjs
+  - node --test tests/integration/board-pr.test.mjs
+evidence:
+  - test-output
+  - pr-url
+
+# Tarea sandbox controlada para validar el circuito real de integrate T2.
+# Cambio permitido: crear/editar solo tests/integration/sandbox/smoke.txt.
+# No toca src/, scripts/, contratos/, workflows ni e2e.
