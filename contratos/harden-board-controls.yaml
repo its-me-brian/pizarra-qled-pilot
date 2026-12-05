@@ -1,0 +1,48 @@
+id: harden-board-controls
+scope:
+  - scripts/board.mjs
+  - tests/integration/board-pr.test.mjs
+forbidden:
+  - src/**
+  - scripts/gate.mjs
+  - scripts/*.test.mjs
+  - tests/e2e/**
+  - fixtures/**
+  - contratos/**
+  - .github/**
+  - package.json
+  - package-lock.json
+  - .rsc/**
+  - 01-TOOLS/**
+  - 02-DOCS/**
+  - data/**
+depends_on:
+  - T5
+risk: high
+max_files_changed: 2
+timeout_minutes: 45
+done_check:
+  - node --test tests/integration/board-pr.test.mjs
+  - node --test scripts/*.test.mjs
+evidence:
+  - test-output
+  - ci-run-url
+  - pr-url
+  - manual-merge-verification
+
+# Hardening posterior a T5. Las negativas controladas se ejecutan en un clon
+# limpio de main y en repos temporales, nunca sobre el working tree del owner.
+#
+# Criterios de aceptación:
+# 1. `board integrate` rechaza reviews auto-aprobadas, reviews sin
+#    reviewer_identity y reviewers que coincidan con author_identity o
+#    task.lastAuthor, aunque verdict/head/diff sean válidos.
+# 2. `board done` antes del PR exige evidencia verde para el head corto y
+#    diff_hash actuales de la tarea; evidencia stale o incompleta no cambia
+#    el estado.
+# 3. Las reviews/evidencias stale de otro head o diff siguen siendo
+#    rechazadas por integrate y done.
+# 4. El gate sigue rechazando cambios fuera de scope y rutas prohibidas de
+#    los contratos reales T2/T5.
+# 5. No se modifica gate.mjs, producto, contratos existentes ni tests
+#    congelados; las regresiones viven en tests/integration/board-pr.test.mjs.
