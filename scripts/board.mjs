@@ -276,6 +276,12 @@ function approvedReviewFor(task) {
   if (review.critical) return null;
   if (task.headSha && review.head_sha !== task.headSha) return null;
   if (task.diffHash && review.diff_hash !== task.diffHash) return null;
+  const reviewer = String(review.reviewer_identity ?? "").trim();
+  const author = String(review.author_identity ?? "").trim();
+  const lastAuthor = String(task.lastAuthor ?? "").trim();
+  if (!reviewer) return null;
+  if (author && reviewer === author) return null;
+  if (lastAuthor && reviewer === lastAuthor) return null;
   return review;
 }
 
@@ -459,12 +465,9 @@ function main() {
     case "done": {
       const task = find(state, positional[0]);
       const hasPr = Boolean(task.prNumber || task.prUrl);
-      const evidence = hasPr ? greenEvidenceFor(task) : greenEvidence(task.id);
+      const evidence = greenEvidenceFor(task);
       if (!evidence) {
-        const reason = hasPr
-          ? "no tiene evidencia de gate verde para el head/diff actual"
-          : "no tiene evidencia de gate verde";
-        console.error(`${task.id} ${reason}. Corré: node scripts/gate.mjs --task=${task.id}`);
+        console.error(`${task.id} no tiene evidencia de gate verde para el head/diff actual. Corré: node scripts/gate.mjs --task=${task.id}`);
         process.exit(2);
       }
 

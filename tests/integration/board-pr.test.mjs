@@ -203,6 +203,18 @@ function writeApprovedReview(repo, taskId, head, diffHash) {
   fs.writeFileSync(path.join(dir, `${taskId}.json`), JSON.stringify({ task_id: taskId, reviews: [record], latest: record }, null, 2));
 }
 
+function reviewFile(repo) {
+  return path.join(repo, '.board', 'reviews', 'T2.json');
+}
+
+function setLatestReview(repo, patch) {
+  const file = reviewFile(repo);
+  const data = JSON.parse(fs.readFileSync(file, 'utf8'));
+  data.latest = { ...data.latest, ...patch };
+  data.reviews[data.reviews.length - 1] = data.latest;
+  fs.writeFileSync(file, JSON.stringify(data, null, 2));
+}
+
 function setupTask(repo, opts = {}) {
   boardOk(repo, ['new', 'Integrate PR', '--contract=contratos/integrate-pr.yaml']);
   const state = loadState(repo);
@@ -579,4 +591,54 @@ test('integrate funciona con GH_BIN en ruta con espacios y preserva argumentos (
   const bodyFile = a[a.indexOf('--body-file') + 1];
   assert.ok(bodyFile, 'falta --body-file');
   assert.equal(create.body, `Task: T2\nContract: contratos/integrate-pr.yaml\nHead: ${t.head}`);
+});
+
+test('integrate rechaza review auto-aprobada (reviewer == author) aunque head/diff coincidan', () => {
+  const { root, repo } = initRepo();
+  const fake = writeFakeGh(root);
+  const t = setupTask(repo);
+  setLatestReview(repo, { reviewer_identity: 'author-a', author_identity: 'author-a' });
+  const res = board(repo, ['integrate', 'T2'], { ...envFor(fake), GH_PR_HEAD: t.head });
+  assert.notEqual(res.status, 0, 'integrate aceptó reviewer == author');
+  assert.match(res.stderr + res.stdout, /review aprobada|independiente|reviewer/i);
+  assert.equal(getGhState(fake.stateFile).prs.length, 0);
+});
+
+test('integrate rechaza review sin reviewer_identity', () => {
+  const { root, repo } = initRepo();
+  const fake = writeFakeGh(root);
+  const t = setupTask(repo);
+  setLatestReview(repo, { reviewer_identity: '' });
+  const res = board(repo, ['integrate', 'T2'], { ...envFor(fake), GH_PR_HEAD: t.head });
+  assert.notEqual(res.status, 0, 'integrate aceptó review sin reviewer_identity');
+  assert.match(res.stderr + res.stdout, /review aprobada|reviewer/i);
+  assert.equal(getGhState(fake.stateFile).prs.length, 0);
+});
+
+test('done pre-PR rechaza evidencia verde de otro head', () => {
+  const { repo } = initRepo();
+  const t = setupTask(repo, { green: false });
+  const state = loadState(repo);
+  state.tasks[0].status = 'running';
+  saveState(repo, state);
+  writeGreenEvidence(repo, 'T2', 'deadbee', t.diffHash);
+  const res = board(repo, ['done', 'T2']);
+  assert.notEqual(res.status, 0, 'done aceptó evidencia de otro head');
+  assert.match(res.stderr + res.stdout, /evidencia de gate verde para el head\/diff actual/);
+  assert.equal(loadState(repo).tasks[0].status, 'running');
+});
+
+test('done pre-PR rechaza evidencia incompleta (sin head/diff_hash)', () => {
+  const { repo } = initRepo();
+  setupTask(repo, { green: false });
+  const state = loadState(repo);
+  state.tasks[0].status = 'running';
+  saveState(repo, state);
+  const dir = path.join(repo, '.board', 'evidence');
+  fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(path.join(dir, 'T2-incomplete.json'), JSON.stringify({ ok: true, task: 'T2', at: new Date().toISOString() }));
+  const res = board(repo, ['done', 'T2']);
+  assert.notEqual(res.status, 0, 'done aceptó evidencia incompleta');
+  assert.match(res.stderr + res.stdout, /evidencia de gate verde para el head\/diff actual/);
+  assert.equal(loadState(repo).tasks[0].status, 'running');
 });
