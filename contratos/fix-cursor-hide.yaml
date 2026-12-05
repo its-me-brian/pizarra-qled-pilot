@@ -1,0 +1,43 @@
+id: fix-cursor-hide
+scope:
+  - src/phone.js
+  - tests/e2e/hand-presence.spec.mjs
+forbidden:
+  - src/hand.js
+  - fixtures/**
+  - scripts/**
+  - contratos/**
+  - .github/**
+  - package.json
+  - package-lock.json
+  - .rsc/**
+  - 01-TOOLS/**
+  - 02-DOCS/**
+depends_on:
+  - T3
+risk: medium
+max_files_changed: 2
+timeout_minutes: 30
+done_check:
+  - node --test scripts/*.test.mjs
+  - npx playwright test tests/e2e/hand-presence.spec.mjs
+evidence:
+  - test-output
+  - playwright-trace
+  - screenshot-cursor-oculto
+  - console-log-sin-errores
+
+# Follow-up funcional de T3: ocultar el cursor de la TV al perder la mano.
+#
+# Defecto: handleHand(null) en src/phone.js reprograma el timer de ocultado
+# en cada frame vacío; el cursor permanece visible después de perder la mano.
+#
+# Criterios de aceptación:
+# 1. El E2E exige cursor_hidden_on_loss=true; antes del fix debe fallar.
+# 2. Frames vacíos repetidos no reinician ni prolongan el timer de ocultado.
+# 3. Tras perder la mano, se emite visible=false una sola vez y el cursor no
+#    reaparece hasta que vuelva una mano real.
+# 4. La pérdida a mitad de trazo sigue cerrando con stroke:end >= lostAt y no
+#    deja stroke:begin/stroke:point posteriores al cierre.
+# 5. Consola y pageerror permanecen vacíos.
+# 6. No se modifican tracker, fixtures, contratos ni infraestructura.
