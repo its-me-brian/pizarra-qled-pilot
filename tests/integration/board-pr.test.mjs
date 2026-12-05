@@ -77,7 +77,11 @@ const log = process.env.GH_LOG;
 const stateFile = process.env.GH_STATE;
 const state = JSON.parse(fs.readFileSync(stateFile, 'utf8'));
 const append = (entry) => fs.appendFileSync(log, JSON.stringify(entry) + '\\n');
-append({ args });
+const bodyIdx = args.indexOf('--body-file');
+const body = bodyIdx >= 0 && args[bodyIdx + 1] && fs.existsSync(args[bodyIdx + 1])
+  ? fs.readFileSync(args[bodyIdx + 1], 'utf8')
+  : null;
+append({ args, body });
 const has = (flag) => args.includes(flag);
 const val = (flag) => { const i = args.indexOf(flag); return i >= 0 ? args[i + 1] : undefined; };
 if (args[0] === 'pr' && args[1] === 'list') {
@@ -544,4 +548,35 @@ test('done con PR rechaza evidencia de otro head/diff', () => {
   assert.match(res.stderr + res.stdout, /evidencia de gate verde para el head\/diff actual/);
   const state = loadState(repo);
   assert.equal(state.tasks[0].status, 'in_review');
+});
+
+test('integrate funciona con GH_BIN en ruta con espacios y preserva argumentos (Windows .cmd)', { skip: process.platform !== 'win32' }, () => {
+  const { root, repo } = initRepo();
+  const fake = writeFakeGh(root);
+  // Copia el fake gh a una ruta con espacios para reproducir el defecto.
+  const spacedBin = path.join(root, 'Program Files (fake)', 'gh bin');
+  fs.mkdirSync(spacedBin, { recursive: true });
+  for (const f of fs.readdirSync(fake.binDir)) {
+    fs.copyFileSync(path.join(fake.binDir, f), path.join(spacedBin, f));
+  }
+  const cmdPath = path.join(spacedBin, 'gh.cmd');
+  const jsPath = path.join(spacedBin, 'gh-fake.cjs').replace(/\\/g, '/');
+  fs.writeFileSync(cmdPath, `@echo off\r\n"${process.execPath}" "${jsPath}" %*\r\n`);
+
+  const t = setupTask(repo);
+  // usa el log/state del fake original
+  const env = { ...envFor(fake), GH_BIN: cmdPath, GH_PR_HEAD: t.head };
+  const res = boardOk(repo, ['integrate', 'T2'], env);
+  assert.match(res.stdout, /in_review/);
+
+  const entries = readLog(fake.log);
+  const create = entries.find(e => e.args[0] === 'pr' && e.args[1] === 'create');
+  assert.ok(create, 'no se registr├│ gh pr create');
+  const a = create.args;
+  assert.equal(a[a.indexOf('--head') + 1], 'task/T2');
+  assert.equal(a[a.indexOf('--base') + 1], 'main');
+  assert.equal(a[a.indexOf('--title') + 1], 'feat(board): integrate-pr');
+  const bodyFile = a[a.indexOf('--body-file') + 1];
+  assert.ok(bodyFile, 'falta --body-file');
+  assert.equal(create.body, `Task: T2\nContract: contratos/integrate-pr.yaml\nHead: ${t.head}`);
 });
