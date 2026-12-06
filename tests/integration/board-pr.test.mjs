@@ -642,3 +642,35 @@ test('done pre-PR rechaza evidencia incompleta (sin head/diff_hash)', () => {
   assert.match(res.stderr + res.stdout, /evidencia de gate verde para el head\/diff actual/);
   assert.equal(loadState(repo).tasks[0].status, 'running');
 });
+
+test('done pre-PR rechaza tarea sin headSha/diffHash aunque exista evidencia ok', () => {
+  const { repo } = initRepo();
+  setupTask(repo, { green: false });
+  const state = loadState(repo);
+  state.tasks[0].status = 'running';
+  state.tasks[0].headSha = null;
+  state.tasks[0].diffHash = null;
+  saveState(repo, state);
+  const dir = path.join(repo, '.board', 'evidence');
+  fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(path.join(dir, 'T2-nohead.json'), JSON.stringify({ ok: true, task: 'T2', at: new Date().toISOString() }));
+  const res = board(repo, ['done', 'T2']);
+  assert.notEqual(res.status, 0, 'done aceptó evidencia sin head/diff en tarea');
+  assert.match(res.stderr + res.stdout, /evidencia de gate verde para el head\/diff actual/);
+  assert.equal(loadState(repo).tasks[0].status, 'running');
+});
+
+test('done pre-PR rechaza tarea con headSha pero sin diffHash', () => {
+  const { repo } = initRepo();
+  const t = setupTask(repo, { green: false });
+  const state = loadState(repo);
+  state.tasks[0].status = 'running';
+  state.tasks[0].headSha = t.head;
+  state.tasks[0].diffHash = null;
+  saveState(repo, state);
+  writeGreenEvidence(repo, 'T2', t.head, 'some-diff');
+  const res = board(repo, ['done', 'T2']);
+  assert.notEqual(res.status, 0, 'done aceptó evidencia cuando falta diffHash de tarea');
+  assert.match(res.stderr + res.stdout, /evidencia de gate verde para el head\/diff actual/);
+  assert.equal(loadState(repo).tasks[0].status, 'running');
+});

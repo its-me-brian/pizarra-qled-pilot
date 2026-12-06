@@ -251,10 +251,11 @@ function greenEvidence(taskId) {
 
 // Evidencia atada al ship actual: mismo head corto y mismo diff_hash.
 function greenEvidenceFor(task) {
+  if (!task?.headSha || !task?.diffHash) return null;
   return allEvidence(task.id).find((e) =>
     e.ok === true &&
-    (!task.headSha || e.head === task.headSha.slice(0, 7)) &&
-    (!task.diffHash || e.diff_hash === task.diffHash)
+    e.head === task.headSha.slice(0, 7) &&
+    e.diff_hash === task.diffHash
   ) ?? null;
 }
 
