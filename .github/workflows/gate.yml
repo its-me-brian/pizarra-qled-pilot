@@ -1,4 +1,4 @@
-﻿name: gate
+name: gate
 
 on:
   pull_request:
@@ -51,6 +51,8 @@ jobs:
           git show origin/main:scripts/board.mjs > "$RUNNER_TEMP/gate/board.mjs"
 
       - name: Gate (CI)
+        env:
+          E2E_TRACE: on
         run: node "$RUNNER_TEMP/gate/gate.mjs" --ci
 
       - name: Upload gate evidence
@@ -59,4 +61,14 @@ jobs:
         with:
           name: gate-evidence
           path: .board/evidence/
+          if-no-files-found: ignore
+
+      # Retiene también la evidencia de corridas E2E verdes. El directorio lo
+      # define playwright.config.mjs (E2E_OUTPUT puede redirigirlo localmente).
+      - name: Upload E2E test results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-test-results
+          path: .board/e2e/test-results/
           if-no-files-found: ignore
