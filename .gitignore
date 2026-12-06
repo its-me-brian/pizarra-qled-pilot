@@ -96,3 +96,6 @@ fonts/*.otf
 .opencode/commands/specify.md
 .opencode/commands/tasks.md
 .opencode/commands/verify.md
+
+# runtime upload artifacts (tracked fixtures remain tracked)
+data/uploads/
