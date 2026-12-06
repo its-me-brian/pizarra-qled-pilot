@@ -12,6 +12,10 @@ const OUTPUT_DIR = process.env.E2E_OUTPUT
   ? path.resolve(process.env.E2E_OUTPUT)
   : path.resolve('.board', 'e2e', 'test-results');
 
+// CI puede pedir traces de corridas verdes para retener evidencia. Fuera de CI
+// se conserva la política liviana de guardar traces sólo cuando hay fallos.
+const TRACE = process.env.E2E_TRACE === 'on' ? 'on' : 'retain-on-failure';
+
 // Una sola fuente para host/puerto: la spec deriva de acá la URL del WS en
 // lugar de repetir el literal. E2E_BASE_URL permite apuntar a otra instancia.
 const PORT = Number(process.env.PORT ?? 4173);
@@ -27,7 +31,7 @@ export default defineConfig({
   outputDir: OUTPUT_DIR,
   use: {
     baseURL: BASE_URL,
-    trace: 'retain-on-failure',
+    trace: TRACE,
     screenshot: 'only-on-failure',
     video: 'off',
   },
