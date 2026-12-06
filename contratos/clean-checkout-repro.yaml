@@ -1,0 +1,46 @@
+id: clean-checkout-repro
+scope:
+  - .gitignore
+  - AGENTS.md
+  - tests/integration/clean-checkout.test.mjs
+forbidden:
+  - src/**
+  - scripts/**
+  - tests/e2e/**
+  - fixtures/**
+  - contratos/**
+  - .github/**
+  - package.json
+  - package-lock.json
+  - .rsc/**
+  - 01-TOOLS/**
+  - 02-DOCS/**
+  - data/**
+depends_on:
+  - T6
+risk: medium
+max_files_changed: 3
+timeout_minutes: 30
+done_check:
+  - node --test tests/integration/clean-checkout.test.mjs
+  - node --test tests/integration/board-pr.test.mjs
+  - node --test scripts/*.test.mjs
+evidence:
+  - test-output
+  - ci-run-url
+  - pr-url
+  - manual-merge-verification
+
+# Clean-checkout hardening posterior a T6. El drill se ejecuta sobre un clon
+# limpio del SHA de main; nunca sobre el working tree del owner.
+#
+# Criterios de aceptación:
+# 1. AGENTS.md no exige `02-DOCS/wiki/harness/user-profile.md` cuando no está
+#    presente; usa installation-plan.md y decisions.md como fallback trackeado.
+# 2. AGENTS.md no exige `.rsc/auto-update.mjs` cuando falta; `.rsc/` es estado
+#    local y su ausencia no bloquea un checkout limpio.
+# 3. `.gitignore` ignora artefactos nuevos bajo data/uploads/ sin dejar de trackear
+#    los fixtures ya versionados. Un PNG untracked ahí no rompe el scope del gate.
+# 4. Se agrega tests/integration/clean-checkout.test.mjs con regresiones para
+#    ambos seams, sin modificar gate.mjs, board.mjs, producto ni contratos.
+# 5. El drill clean-checkout pasa rsc, upload-scope, unitarias e integración.
