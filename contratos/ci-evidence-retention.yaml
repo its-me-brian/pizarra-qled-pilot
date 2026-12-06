@@ -1,0 +1,49 @@
+id: ci-evidence-retention
+scope:
+  - .github/workflows/gate.yml
+  - playwright.config.mjs
+  - tests/integration/ci-evidence-retention.test.mjs
+forbidden:
+  - src/**
+  - scripts/**
+  - tests/e2e/**
+  - fixtures/**
+  - contratos/**
+  - data/**
+  - .gitignore
+  - AGENTS.md
+  - .rsc/**
+  - 01-TOOLS/**
+  - 02-DOCS/**
+  - package.json
+  - package-lock.json
+depends_on:
+  - T7
+risk: medium
+max_files_changed: 3
+timeout_minutes: 30
+done_check:
+  - node --test tests/integration/ci-evidence-retention.test.mjs
+  - node --test tests/integration/board-pr.test.mjs
+  - node --test scripts/*.test.mjs
+evidence:
+  - test-output
+  - ci-run-url
+  - ci-artifact-url
+  - pr-url
+  - manual-merge-verification
+
+# Retención de evidencia E2E en CI posterior a T7. No cambia código de producto
+# ni las specs E2E. El gate usado por CI sigue materializándose desde main.
+#
+# Criterios de aceptación:
+# 1. CI ejecuta el gate con E2E_TRACE=on. Playwright usa trace: 'on' para esa
+#    corrida y mantiene retain-on-failure como comportamiento local por defecto.
+# 2. El workflow conserva el artefacto gate-evidence y agrega un artefacto de
+#    resultados E2E con path .board/e2e/test-results/, incluso si el job termina
+#    en success o failure.
+# 3. Una corrida verde del PR deja un artefacto descargable que contiene
+#    test-results/**/trace.zip de la spec E2E ejecutada.
+# 4. La regresión valida el modo de traces y el cableado del workflow sin
+#    modificar scripts/*.test.mjs, tests/e2e/** ni código de producto.
+# 5. Unitarias e integración existentes permanecen verdes.
